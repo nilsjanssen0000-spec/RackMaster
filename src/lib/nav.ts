@@ -12,6 +12,6 @@ export const NAV: { id: ViewId; label: string; hint: string; ready: boolean }[] 
   { id: 'inventory', label: 'Inventory', hint: 'Hardwareinventar', ready: true },
   { id: 'monitoring', label: 'Monitoring', hint: 'Live-Überwachung', ready: false },
   { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: false },
-  { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: false },
+  { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: true },
   { id: 'settings', label: 'Settings', hint: 'Einstellungen und Benutzer', ready: false },
 ]

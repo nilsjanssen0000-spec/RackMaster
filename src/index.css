@@ -228,3 +228,21 @@ input:disabled { opacity: .6; }
 .pill.status-defective { color: var(--err); background: rgba(255,92,92,.12); }
 .pill.status-retired { color: var(--muted); text-decoration: line-through; }
 .filters .check-row { margin: 0; }
+
+/* Reports */
+.report-tabs { margin: 0; }
+.report-tabs button { flex: none; padding: 7px 14px; }
+.report-head { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 16px 8px; }
+.table tfoot td { font-weight: 600; border-top: 1px solid var(--line); }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+
+@media print {
+  :root { color-scheme: light; color: #000; background: #fff; }
+  .sidebar, .no-print { display: none !important; }
+  .app { display: block; height: auto; }
+  .workspace { overflow: visible; }
+  .page { padding: 0; max-width: none; }
+  .card { background: #fff; border: 0; padding: 0; }
+  .table th, .table td { color: #000; border-color: #ccc; padding: 4px 6px; white-space: normal; }
+  .muted { color: #555; }
+}
