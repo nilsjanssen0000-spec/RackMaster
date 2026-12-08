@@ -5,9 +5,10 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { Cable, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
+import type { Cable, ChangeEntry, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
+import { isValidIsoDate } from '../domain/inventory'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -38,6 +39,9 @@ interface RackState {
   setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
   saveCable: (rackId: string, cable: Cable) => Result
   removeCable: (rackId: string, cableId: string) => void
+  updateDocs: (rackId: string, patch: Pick<RackDocs, 'owner' | 'notes'>) => void
+  addChange: (rackId: string, entry: Omit<ChangeEntry, 'id'>) => Result
+  removeChange: (rackId: string, entryId: string) => void
 
   saveCustomHardware: (hw: HardwareModel) => Result
   /** Ersetzt alle Daten, z. B. beim Einspielen einer Sicherung */
@@ -136,6 +140,14 @@ export function demoRack(): Rack {
     cable('power', '#3a3a3a', [0, 'OUT1'], [4, 'PSU1'], { lengthM: 1.5, route: 'hinten links' }),
     cable('power', '#3a3a3a', [1, 'OUT1'], [4, 'PSU2'], { lengthM: 1.5, route: 'hinten rechts' }),
   ]
+  rack.docs = {
+    owner: 'IT-Betrieb',
+    notes: 'Zugang nur mit Schlüssel aus dem IT-Büro. USV-Batterietest quartalsweise.',
+    changelog: [
+      { id: newId(), date: '2026-11-20', author: 'IT-Betrieb', text: 'Zwei Dell R660 eingebaut und an VLAN 10 angeschlossen.' },
+      { id: newId(), date: '2026-09-02', author: 'IT-Betrieb', text: 'Schrank in Betrieb genommen.' },
+    ],
+  }
   rack.power.ampsPerFeed = 32
   rack.power.upsCapacityW = 6000
   return rack
@@ -320,6 +332,23 @@ export const useRackStore = create<RackState>()(
 
         removeCable: (rackId, cableId) =>
           updateRack(rackId, (r) => ({ ...r, cables: (r.cables ?? []).filter((c) => c.id !== cableId) })),
+
+        updateDocs: (rackId, patch) => updateRack(rackId, (r) => ({ ...r, docs: { ...r.docs, ...patch } })),
+
+        addChange: (rackId, entry) => {
+          const text = entry.text.trim()
+          if (!text) return { ok: false, reason: 'Beschreibung der Änderung fehlt.' }
+          if (!isValidIsoDate(entry.date)) return { ok: false, reason: 'Datum ist ungültig.' }
+          const item: ChangeEntry = { id: newId(), date: entry.date, author: entry.author.trim(), text }
+          updateRack(rackId, (r) => ({
+            ...r,
+            docs: { ...r.docs, changelog: [item, ...(r.docs?.changelog ?? [])].sort((a, b) => b.date.localeCompare(a.date)) },
+          }))
+          return { ok: true, id: item.id }
+        },
+
+        removeChange: (rackId, entryId) =>
+          updateRack(rackId, (r) => ({ ...r, docs: { ...r.docs, changelog: (r.docs?.changelog ?? []).filter((e) => e.id !== entryId) } })),
 
         saveCustomHardware: (hw) => {
           if (!hw.manufacturer.trim() || !hw.model.trim()) {

@@ -3,27 +3,14 @@ import { useMemo, useState } from 'react'
 import { addressConflicts, isValidIPv4, normalizeMac, parseVlanList, vlanMembers } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
 import { deviceName } from '../domain/rackLogic'
-import type { Report } from '../domain/reports'
-import { toCsv } from '../domain/reports'
-import type { TopoNode, Topology } from '../domain/topology'
-import { LAYERS, NODE_H, NODE_W, buildTopology, subnetOf, subnets, unconnected } from '../domain/topology'
+import { ipReport, toCsv } from '../domain/reports'
+import type { TopoNode } from '../domain/topology'
+import { LAYERS, NODE_H, NODE_W, buildTopology, subnets, unconnected } from '../domain/topology'
 import type { PlacedDevice, Rack } from '../domain/types'
 import { CABLE_TYPES } from '../domain/types'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 const LAYER_COLORS = ['#ff8c1a', '#4f7cff', '#9aa4b2', '#34c37a'] as const
-
-function ipReport(rack: Rack, topo: Topology): Report {
-  return {
-    title: `IP-Liste – ${rack.name}`,
-    columns: ['HE', 'Gerät', 'Ebene', 'IP-Adresse', 'Netz', 'MAC-Adresse', 'VLANs', 'Datenkabel'],
-    numeric: [0, 7],
-    rows: [...topo.nodes].sort((a, b) => b.device.positionU - a.device.positionU).map((n) => [
-      n.device.positionU, n.name, LAYERS[n.layer], n.device.network?.ipAddress, n.device.network?.ipAddress ? subnetOf(n.device.network.ipAddress) ?? undefined : undefined,
-      n.device.network?.macAddress, n.device.network?.vlans?.join(', '), n.links,
-    ]),
-  }
-}
 
 const short = (s: string, max = 22) => (s.length > max ? `${s.slice(0, max - 1)}…` : s)
 
@@ -49,7 +36,7 @@ export function NetworkPlanner() {
   const loose = unconnected(topo)
 
   const download = () => {
-    const blob = new Blob([toCsv(ipReport(rack, topo))], { type: 'text/csv;charset=utf-8' })
+    const blob = new Blob([toCsv(ipReport(rack, lookup))], { type: 'text/csv;charset=utf-8' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url

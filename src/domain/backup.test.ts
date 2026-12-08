@@ -33,4 +33,12 @@ describe('Backup', () => {
     const bad4 = { ...base, customHardware: [{ id: 'c', manufacturer: 'a', model: 'b', category: 'server', mountType: 'rails', heightU: 1, widthMm: 1, depthMm: 1, weightKg: 1, powerW: 1, networkPorts: 0, imageUrl: 'javascript:alert(1)' }] }
     for (const b of [bad1, bad2, bad3, bad4]) expect(parseBackup(JSON.stringify(b)).ok).toBe(false)
   })
+
+  it('prüft das Änderungsprotokoll', () => {
+    const base = createBackup({ racks: [rack], customHardware: [] })
+    const ok = { ...base, racks: [{ ...rack, docs: { owner: 'IT', changelog: [{ id: 'c', date: '2026-12-01', author: 'N', text: 'Neu' }] } }] }
+    const bad = { ...base, racks: [{ ...rack, docs: { changelog: [{ id: 'c', text: 5 }] } }] }
+    expect(parseBackup(JSON.stringify(ok)).ok).toBe(true)
+    expect(parseBackup(JSON.stringify(bad)).ok).toBe(false)
+  })
 })

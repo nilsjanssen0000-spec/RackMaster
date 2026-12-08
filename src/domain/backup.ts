@@ -44,6 +44,15 @@ function checkRack(r: unknown, i: number): string | null {
       }
     }
   }
+  if (r.docs !== undefined) {
+    if (!isObj(r.docs)) return `${where}: Dokumentation ist ungültig.`
+    if (r.docs.changelog !== undefined) {
+      if (!Array.isArray(r.docs.changelog)) return `${where}: Änderungsprotokoll ist ungültig.`
+      for (const [j, e] of r.docs.changelog.entries()) {
+        if (!isObj(e) || !isStr(e.id) || !isStr(e.date) || !isStr(e.text)) return `${where}, Änderung ${j + 1}: ungültige Daten.`
+      }
+    }
+  }
   return null
 }
 

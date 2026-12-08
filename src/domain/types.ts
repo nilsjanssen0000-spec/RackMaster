@@ -148,6 +148,14 @@ export const CABLE_TYPES = {
 } as const
 export type CableType = keyof typeof CABLE_TYPES
 
+/** Übliche Kabelfarben: Hex-Wert und Name */
+export const CABLE_COLORS = [
+  ['#2f6bff', 'Blau'], ['#e8e8e8', 'Weiß'], ['#f0c419', 'Gelb'], ['#2fbf5f', 'Grün'], ['#e53935', 'Rot'],
+  ['#8e44ad', 'Violett'], ['#ff8c1a', 'Orange'], ['#3a3a3a', 'Schwarz'], ['#9aa4b2', 'Grau'], ['#3cc8e0', 'Aqua (OM4)'],
+] as const
+
+export const cableColorName = (hex: string) => CABLE_COLORS.find(([h]) => h === hex)?.[1] ?? hex
+
 export interface CableEnd {
   deviceId: string
   /** Portbezeichnung, z. B. "1", "24", "PSU1" */
@@ -182,6 +190,23 @@ export interface PlacedDevice {
   network?: NetworkInfo
 }
 
+/** Eintrag im Änderungsprotokoll eines Schranks */
+export interface ChangeEntry {
+  id: string
+  /** Datum im Format JJJJ-MM-TT */
+  date: string
+  author: string
+  text: string
+}
+
+/** Dokumentationsangaben eines Schranks */
+export interface RackDocs {
+  /** Verantwortliche Person oder Abteilung */
+  owner?: string
+  notes?: string
+  changelog?: ChangeEntry[]
+}
+
 export interface Rack {
   id: string
   name: string
@@ -193,6 +218,8 @@ export interface Rack {
   devices: PlacedDevice[]
   /** Kabelverbindungen innerhalb des Schranks (optional für ältere Daten) */
   cables?: Cable[]
+  /** Dokumentation (optional für ältere Daten) */
+  docs?: RackDocs
   createdAt: string
   updatedAt: string
 }

@@ -3,35 +3,17 @@ import { Icon } from '../components/Icon'
 import { cableKind, nextCableNumber, portUsage, portsFor } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
 import { deviceName } from '../domain/rackLogic'
-import type { Report } from '../domain/reports'
-import { toCsv } from '../domain/reports'
+import { cableReport, toCsv } from '../domain/reports'
 import type { Cable, CableType, Rack } from '../domain/types'
-import { CABLE_TYPES } from '../domain/types'
+import { CABLE_COLORS, CABLE_TYPES } from '../domain/types'
 import { fmt1 } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
-const COLORS = [
-  ['#2f6bff', 'Blau'], ['#e8e8e8', 'Weiß'], ['#f0c419', 'Gelb'], ['#2fbf5f', 'Grün'], ['#e53935', 'Rot'],
-  ['#8e44ad', 'Violett'], ['#ff8c1a', 'Orange'], ['#3a3a3a', 'Schwarz'], ['#9aa4b2', 'Grau'], ['#3cc8e0', 'Aqua (OM4)'],
-] as const
-
 function endLabel(rack: Rack, lookup: HardwareLookup, e: Cable['from']) {
   const d = rack.devices.find((x) => x.id === e.deviceId)
   return d ? `${deviceName(d, lookup(d.hardwareId))} · ${e.port}` : '–'
-}
-
-function cableReport(rack: Rack, lookup: HardwareLookup): Report {
-  return {
-    title: `Kabelliste – ${rack.name}`,
-    columns: ['Nummer', 'Typ', 'Farbe', 'Länge m', 'Von', 'Nach', 'VLAN', 'Kabelweg', 'Notizen'],
-    numeric: [3, 6],
-    rows: (rack.cables ?? []).map((c) => [
-      c.number, CABLE_TYPES[c.type].label, COLORS.find(([hex]) => hex === c.color)?.[1] ?? c.color, c.lengthM,
-      endLabel(rack, lookup, c.from), endLabel(rack, lookup, c.to), c.vlan, c.route, c.notes,
-    ]),
-  }
 }
 
 export function CableManager() {
@@ -223,7 +205,7 @@ function CableForm({ rack, lookup, initial, onClose }: { rack: Rack; lookup: Har
           </label>
           <label className="field"><span>Farbe</span>
             <select value={c.color} onChange={(e) => setC({ ...c, color: e.target.value })}>
-              {COLORS.map(([hex, name]) => <option key={hex} value={hex}>{name}</option>)}
+              {CABLE_COLORS.map(([hex, name]) => <option key={hex} value={hex}>{name}</option>)}
             </select>
           </label>
           {endField('from', 'Start')}

@@ -1,8 +1,9 @@
 import type { InventoryRow } from './inventory'
 import type { HardwareLookup } from './rackLogic'
 import { computePower, deviceName, heatBtuH, occupiesUnits } from './rackLogic'
-import type { Rack } from './types'
-import { CATEGORY_LABELS, INVENTORY_STATUS_LABELS } from './types'
+import { buildTopology, LAYERS, subnetOf } from './topology'
+import type { Cable, Rack } from './types'
+import { CABLE_TYPES, CATEGORY_LABELS, INVENTORY_STATUS_LABELS, cableColorName } from './types'
 
 export type Cell = string | number | null | undefined
 
@@ -146,6 +147,41 @@ export function inventoryReport(rows: InventoryRow[]): Report {
         inv.warrantyUntil,
         r.priceEur,
         inv.supplier,
+      ]
+    }),
+  }
+}
+
+function endLabel(rack: Rack, lookup: HardwareLookup, e: Cable['from']): string {
+  const d = rack.devices.find((x) => x.id === e.deviceId)
+  return d ? `${deviceName(d, lookup(d.hardwareId))} · ${e.port}` : '–'
+}
+
+export function cableReport(rack: Rack, lookup: HardwareLookup): Report {
+  const cables = rack.cables ?? []
+  return {
+    title: `Kabelliste – ${rack.name}`,
+    columns: ['Nummer', 'Typ', 'Farbe', 'Länge m', 'Von', 'Nach', 'VLAN', 'Kabelweg', 'Notizen'],
+    numeric: [3, 6],
+    rows: cables.map((c) => [
+      c.number, CABLE_TYPES[c.type].label, cableColorName(c.color), c.lengthM,
+      endLabel(rack, lookup, c.from), endLabel(rack, lookup, c.to), c.vlan, c.route, c.notes,
+    ]),
+    footer: cables.length ? ['Summe', `${cables.length} Kabel`, '', cables.reduce((a, c) => a + (c.lengthM ?? 0), 0), '', '', '', '', ''] : undefined,
+  }
+}
+
+export function ipReport(rack: Rack, lookup: HardwareLookup): Report {
+  const topo = buildTopology(rack, lookup)
+  return {
+    title: `IP-Liste – ${rack.name}`,
+    columns: ['HE', 'Gerät', 'Ebene', 'IP-Adresse', 'Netz', 'MAC-Adresse', 'VLANs', 'Datenkabel'],
+    numeric: [0, 7],
+    rows: [...topo.nodes].sort((a, b) => b.device.positionU - a.device.positionU).map((n) => {
+      const net = n.device.network
+      return [
+        n.device.positionU, n.name, LAYERS[n.layer], net?.ipAddress, net?.ipAddress ? subnetOf(net.ipAddress) ?? undefined : undefined,
+        net?.macAddress, net?.vlans?.join(', '), n.links,
       ]
     }),
   }
