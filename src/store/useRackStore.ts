@@ -5,7 +5,8 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { CoolingConfig, HardwareModel, InventoryInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
+import type { Cable, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
+import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
@@ -34,6 +35,9 @@ interface RackState {
   removeDevice: (rackId: string, deviceId: string) => void
   setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
+  setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
+  saveCable: (rackId: string, cable: Cable) => Result
+  removeCable: (rackId: string, cableId: string) => void
 
   saveCustomHardware: (hw: HardwareModel) => Result
   /** Ersetzt alle Daten, z. B. beim Einspielen einer Sicherung */
@@ -68,7 +72,7 @@ function makeRack(name: string, config: RackConfig = DEFAULT_RACK_CONFIG): Rack 
   }
 }
 
-function demoRack(): Rack {
+export function demoRack(): Rack {
   const rack = makeRack('Demo: Serverraum A-01')
   rack.location = 'Gebäude A, Raum 0.12'
   const place: [string, number][] = [
@@ -99,6 +103,39 @@ function demoRack(): Rack {
     13: { serialNumber: 'FOC2741X0AB', assetTag: 'INV-1010', purchaseDate: '2023-06-20', warrantyUntil: '2028-06-19' },
   }
   rack.devices.forEach((d, i) => { if (inv[i]) d.inventory = inv[i] })
+  // Beispiel-Netzwerkdaten und Verkabelung
+  const dv = rack.devices
+  const net: Record<number, PlacedDevice['network']> = {
+    16: { ipAddress: '10.0.0.1/24', vlans: [1, 10, 20, 30] },
+    13: { ipAddress: '10.0.0.2/24', vlans: [1, 10, 20, 30] },
+    4: { ipAddress: '10.0.10.11/24', macAddress: 'a4:bf:01:2c:10:11', vlans: [10] },
+    5: { ipAddress: '10.0.10.12/24', macAddress: 'a4:bf:01:2c:10:12', vlans: [10] },
+    6: { ipAddress: '10.0.10.13/24', vlans: [10] },
+    7: { ipAddress: '10.0.10.21/24', vlans: [10] },
+    8: { ipAddress: '10.0.10.22/24', vlans: [10] },
+    9: { ipAddress: '10.0.10.23/24', vlans: [10] },
+    3: { ipAddress: '10.0.20.5/24', vlans: [20] },
+    2: { ipAddress: '10.0.20.6/24', vlans: [20] },
+  }
+  dv.forEach((d, i) => { if (net[i]) d.network = net[i] })
+  let k = 0
+  const cable = (type: Cable['type'], color: string, a: [number, string], b: [number, string], extra: Partial<Cable> = {}): Cable => ({
+    id: newId(), number: `K-${String(++k).padStart(3, '0')}`, type, color,
+    from: { deviceId: dv[a[0]].id, port: a[1] }, to: { deviceId: dv[b[0]].id, port: b[1] }, ...extra,
+  })
+  rack.cables = [
+    cable('cat6a', '#e53935', [16, '1'], [13, '1'], { lengthM: 0.5, vlan: 1, route: 'vorn, direkt' }),
+    ...[1, 2, 3, 4, 5, 6].map((p) => cable('cat6a', '#2f6bff', [13, String(p + 1)], [11, String(p)], { lengthM: 0.3, route: 'vorn, Kabelführung U37' })),
+    cable('cat6a', '#2fbf5f', [13, '10'], [4, '1'], { lengthM: 2, vlan: 10, route: 'rechte Seite' }),
+    cable('cat6a', '#2fbf5f', [13, '11'], [5, '1'], { lengthM: 2, vlan: 10, route: 'rechte Seite' }),
+    cable('cat6a', '#2fbf5f', [13, '12'], [6, '1'], { lengthM: 2, vlan: 10, route: 'rechte Seite' }),
+    cable('cat6a', '#2fbf5f', [13, '13'], [7, '1'], { lengthM: 1.5, vlan: 10, route: 'rechte Seite' }),
+    cable('cat6a', '#2fbf5f', [13, '14'], [8, '1'], { lengthM: 1.5, vlan: 10, route: 'rechte Seite' }),
+    cable('cat6a', '#8e44ad', [13, '20'], [3, '1'], { lengthM: 2.5, vlan: 20, route: 'linke Seite' }),
+    cable('cat6a', '#8e44ad', [13, '21'], [2, '1'], { lengthM: 3, vlan: 20, route: 'linke Seite' }),
+    cable('power', '#3a3a3a', [0, 'OUT1'], [4, 'PSU1'], { lengthM: 1.5, route: 'hinten links' }),
+    cable('power', '#3a3a3a', [1, 'OUT1'], [4, 'PSU2'], { lengthM: 1.5, route: 'hinten rechts' }),
+  ]
   rack.power.ampsPerFeed = 32
   rack.power.upsCapacityW = 6000
   return rack
@@ -222,7 +259,11 @@ export const useRackStore = create<RackState>()(
         },
 
         removeDevice: (rackId, deviceId) => {
-          updateRack(rackId, (r) => ({ ...r, devices: r.devices.filter((d) => d.id !== deviceId) }))
+          updateRack(rackId, (r) => {
+            const devices = r.devices.filter((d) => d.id !== deviceId)
+            // Kabel am entfernten Gerät mit entfernen
+            return { ...r, devices, cables: pruneCables(r.cables, devices) }
+          })
           if (get().selectedDeviceId === deviceId) set({ selectedDeviceId: null })
         },
 
@@ -246,6 +287,39 @@ export const useRackStore = create<RackState>()(
               return { ...d, inventory: Object.keys(merged).length ? merged : undefined }
             }),
           })),
+
+        setNetwork: (rackId, deviceId, network) =>
+          updateRack(rackId, (r) => ({
+            ...r,
+            devices: r.devices.map((d) => {
+              if (d.id !== deviceId) return d
+              const n: NetworkInfo = {
+                ipAddress: network.ipAddress?.trim() || undefined,
+                macAddress: network.macAddress?.trim() || undefined,
+                vlans: network.vlans?.length ? network.vlans : undefined,
+              }
+              const empty = !n.ipAddress && !n.macAddress && !n.vlans
+              return { ...d, network: empty ? undefined : n }
+            }),
+          })),
+
+        saveCable: (rackId, cable) => {
+          const s = get()
+          const rack = s.racks.find((r) => r.id === rackId)
+          if (!rack) return { ok: false, reason: 'Schrank nicht gefunden.' }
+          const item: Cable = { ...cable, id: cable.id || newId(), number: cable.number.trim(), route: cable.route?.trim() || undefined, notes: cable.notes?.trim() || undefined }
+          const check = validateCable(rack, item, lookupFor(s))
+          if (!check.ok) return check
+          updateRack(rackId, (r) => {
+            const list = r.cables ?? []
+            const exists = list.some((c) => c.id === item.id)
+            return { ...r, cables: exists ? list.map((c) => (c.id === item.id ? item : c)) : [...list, item] }
+          })
+          return { ok: true, id: item.id }
+        },
+
+        removeCable: (rackId, cableId) =>
+          updateRack(rackId, (r) => ({ ...r, cables: (r.cables ?? []).filter((c) => c.id !== cableId) })),
 
         saveCustomHardware: (hw) => {
           if (!hw.manufacturer.trim() || !hw.model.trim()) {

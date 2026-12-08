@@ -36,6 +36,14 @@ function checkRack(r: unknown, i: number): string | null {
       return `${where}, Gerät ${j + 1}: ungültige Daten.`
     }
   }
+  if (r.cables !== undefined) {
+    if (!Array.isArray(r.cables)) return `${where}: Kabelliste ist ungültig.`
+    for (const [j, c] of r.cables.entries()) {
+      if (!isObj(c) || !isStr(c.id) || !isStr(c.number) || !isObj(c.from) || !isObj(c.to) || !isStr(c.from.deviceId) || !isStr(c.to.deviceId)) {
+        return `${where}, Kabel ${j + 1}: ungültige Daten.`
+      }
+    }
+  }
   return null
 }
 

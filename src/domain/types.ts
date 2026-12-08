@@ -127,6 +127,49 @@ export interface InventoryInfo {
   notes?: string
 }
 
+/** Netzwerkdaten eines Geräts */
+export interface NetworkInfo {
+  /** IPv4-Adresse, optional mit Präfix, z. B. 10.0.10.5/24 */
+  ipAddress?: string
+  /** MAC-Adresse im Format aa:bb:cc:dd:ee:ff */
+  macAddress?: string
+  /** Zugeordnete VLAN-IDs (1–4094) */
+  vlans?: number[]
+}
+
+export const CABLE_TYPES = {
+  cat6a: { label: 'Cat6A (Kupfer)', data: true },
+  cat6: { label: 'Cat6 (Kupfer)', data: true },
+  cat5e: { label: 'Cat5e (Kupfer)', data: true },
+  om4: { label: 'LWL OM4 (Multimode)', data: true },
+  os2: { label: 'LWL OS2 (Singlemode)', data: true },
+  dac: { label: 'DAC (Twinax)', data: true },
+  power: { label: 'Strom (C13/C14)', data: false },
+} as const
+export type CableType = keyof typeof CABLE_TYPES
+
+export interface CableEnd {
+  deviceId: string
+  /** Portbezeichnung, z. B. "1", "24", "PSU1" */
+  port: string
+}
+
+export interface Cable {
+  id: string
+  /** Kabelnummer/Beschriftung, z. B. K-001 */
+  number: string
+  type: CableType
+  /** Hex-Farbe des Kabelmantels */
+  color: string
+  lengthM?: number
+  from: CableEnd
+  to: CableEnd
+  /** Kabelweg, z. B. "rechte Kabelführung, oben" */
+  route?: string
+  vlan?: number
+  notes?: string
+}
+
 export interface PlacedDevice {
   id: string
   hardwareId: string
@@ -136,6 +179,7 @@ export interface PlacedDevice {
   inventory?: InventoryInfo
   /** Gemessene Ansaugtemperatur in °C (überschreibt die Schätzung) */
   measuredInletC?: number
+  network?: NetworkInfo
 }
 
 export interface Rack {
@@ -147,6 +191,8 @@ export interface Rack {
   /** Optional, damit ältere Daten ohne Kühlungsangaben gültig bleiben */
   cooling?: CoolingConfig
   devices: PlacedDevice[]
+  /** Kabelverbindungen innerhalb des Schranks (optional für ältere Daten) */
+  cables?: Cable[]
   createdAt: string
   updatedAt: string
 }

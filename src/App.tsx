@@ -1,6 +1,7 @@
 import { Sidebar } from './components/Sidebar'
 import { NAV } from './lib/nav'
 import { useView } from './lib/router'
+import { CableManager } from './views/CableManager'
 import { CoolingManager } from './views/CoolingManager'
 import { Dashboard } from './views/Dashboard'
 import { HardwareLibrary } from './views/HardwareLibrary'
@@ -25,6 +26,7 @@ export default function App() {
         {view === 'power' && <PowerManager />}
         {view === 'inventory' && <Inventory />}
         {view === 'cooling' && <CoolingManager />}
+        {view === 'cables' && <CableManager />}
         {view === 'reports' && <Reports />}
         {view === 'settings' && <Settings />}
         {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}

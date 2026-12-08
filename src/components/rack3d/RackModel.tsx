@@ -8,6 +8,7 @@ import { FRAME_BOTTOM_MM, occupiesUnits } from '../../domain/rackLogic'
 import type { DoorType, HardwareModel, PlacedDevice, Rack } from '../../domain/types'
 import { U_MM } from '../../domain/types'
 import { mm, rackDimensions } from './geometry'
+import { Cables3D } from './Cables3D'
 import { faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
 
 
@@ -31,6 +32,9 @@ export interface RackModelProps {
   onSelect: (id: string | null) => void
   /** Optionale Heatmap: Gerätefarbe nach Ansaugtemperatur und Abluftfarbe je HE (Index 0 = U1) */
   heat?: { deviceColors: Map<string, string>; exhaustColors: string[] }
+  /** Kabelverbindungen anzeigen; optional ein hervorgehobenes Kabel */
+  showCables?: boolean
+  highlightCableId?: string | null
 }
 
 
@@ -155,7 +159,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   )
 }
 
-export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat }: RackModelProps) {
+export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat, showCables, highlightCableId }: RackModelProps) {
   const c = rack.config
   const { W, D, H, lift } = rackDimensions(rack)
   const cx = H / 2 + lift
@@ -238,6 +242,8 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
           />
         )
       })}
+
+      {showCables && <Cables3D rack={rack} lookup={lookup} frontRailZ={frontRailZ} baseY={lift} highlightId={highlightCableId} />}
 
       {/* Abluftfahne der Heatmap hinter den Geräten */}
       {heat &&

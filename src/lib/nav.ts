@@ -8,7 +8,7 @@ export const NAV: { id: ViewId; label: string; hint: string; ready: boolean }[] 
   { id: 'network', label: 'Network Planner', hint: 'Netzwerkplanung', ready: false },
   { id: 'power', label: 'Power Manager', hint: 'Stromversorgung berechnen', ready: true },
   { id: 'cooling', label: 'Cooling Manager', hint: 'Temperatur und Luftstrom', ready: true },
-  { id: 'cables', label: 'Cable Manager', hint: 'Kabelverbindungen planen', ready: false },
+  { id: 'cables', label: 'Cable Manager', hint: 'Kabelverbindungen planen', ready: true },
   { id: 'inventory', label: 'Inventory', hint: 'Hardwareinventar', ready: true },
   { id: 'monitoring', label: 'Monitoring', hint: 'Live-Überwachung', ready: false },
   { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: false },

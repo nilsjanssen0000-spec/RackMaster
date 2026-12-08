@@ -267,3 +267,14 @@ input:disabled { opacity: .6; }
 .selected-row td { background: rgba(79,124,255,.1); }
 .table tbody tr { cursor: default; }
 @media (max-width: 1200px) { .cooling-grid { grid-template-columns: 1fr; } .cooling-viewport { min-height: 480px; } }
+
+/* Cable Manager */
+.cable-grid { display: grid; grid-template-columns: 1fr 460px; gap: 14px; margin-bottom: 14px; }
+.cable-viewport { position: relative; padding: 0; overflow: hidden; min-height: 560px; }
+.port-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 6px; margin-top: 12px; }
+.port { height: 34px; border-radius: 6px; border: 1px solid var(--line); background: #0f1115; font-size: 12px; cursor: pointer; font-variant-numeric: tabular-nums; }
+.port:hover { border-color: var(--accent); }
+.port.used { background: var(--card-2); font-weight: 600; }
+.end-field { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 10px; margin: 0 0 10px; display: grid; gap: 6px; }
+.end-field legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+@media (max-width: 1200px) { .cable-grid { grid-template-columns: 1fr; } }
