@@ -25,7 +25,14 @@ Voraussetzung: Node.js 20 oder neuer.
 | Rack Library | 5 Vorlagen (Wandverteiler 12U bis Serverschrank 47U XL) |
 | Hardware Library | 29 Beispielgeräte (Dell, HPE, Lenovo, Fujitsu, Supermicro, Cisco, Ubiquiti, MikroTik, TP-Link, Netgear, APC, Eaton, Synology, QNAP) in allen 8 Geräteklassen; Filter nach Kategorie/Hersteller/Suche; eigene Komponenten mit allen Datenfeldern der Spezifikation anlegen, bearbeiten, löschen |
 | Power Manager | Summe Watt, Planungskapazität aus Spannung × Absicherung × Einspeisungen, A/B-Redundanz, Reserve, Last je Einspeisung, USV-Auslastung, Warnschwelle, Aufteilung nach Kategorie und Verbraucher |
-| Network, Cooling, Cable, Inventory, Monitoring, Documentation, Reports, Settings | Platzhalter mit geplantem Umfang |
+| Network Planner | Topologie automatisch aus den Datenkabeln (Gateway → Switches → Patchfelder → Endgeräte), IP/MAC/VLAN je Gerät bearbeiten, VLAN- und Subnetz-Übersicht, doppelte IP/MAC über alle Schränke, IP-Liste als CSV |
+| Cooling Manager | Wärmelast, Luftbedarf, Kühlleistung, Einhausung, geschätzte Ansaugtemperatur je HE nach ASHRAE A1, gemessene Werte, 3D-Heatmap, Hinweise |
+| Cable Manager | Kabel mit Nummer, Typ, Farbe, Länge, Start/Ende (Gerät + Port), VLAN, Kabelweg; Portbelegung, Prüfung auf doppelt belegte Ports, 3D-Verkabelung, Kabelliste als CSV |
+| Inventory | Seriennummer, Inventarnummer, Kauf, Garantie mit Ablaufwarnung, Lieferant, Status; CSV |
+| Monitoring | Messwerte (Zuluft, Abluft, Feuchte, Leistung) manuell oder per CSV-Import, Grenzwerte und Alarme, Verlaufsdiagramme, Status je Schrank. Live-Anbindung an Sensoren/PDUs folgt mit einem Backend |
+| Documentation | Schrankdokumentation aus allen Modulen mit Belegungsplan, Hinweisen und Änderungsprotokoll; drucken oder als PDF speichern |
+| Reports | Stückliste, Belegungsplan, Stromübersicht, Inventarliste; CSV (Excel, deutsches Format) und Druck |
+| Settings | Sicherung als Datei exportieren/einspielen (mit Prüfung), auf Demo zurücksetzen |
 
 Die technischen Werte der Beispielgeräte sind gerundete Planungs-Richtwerte, keine verbindlichen Herstellerangaben.
 
