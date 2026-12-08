@@ -5,10 +5,11 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { Cable, ChangeEntry, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs } from '../domain/types'
+import type { Cable, ChangeEntry, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
 import { isValidIsoDate } from '../domain/inventory'
+import { mergeReadings, validateReading } from '../domain/monitoring'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -42,6 +43,9 @@ interface RackState {
   updateDocs: (rackId: string, patch: Pick<RackDocs, 'owner' | 'notes'>) => void
   addChange: (rackId: string, entry: Omit<ChangeEntry, 'id'>) => Result
   removeChange: (rackId: string, entryId: string) => void
+  addReadings: (rackId: string, readings: Omit<Reading, 'id'>[]) => Result
+  removeReading: (rackId: string, readingId: string) => void
+  clearReadings: (rackId: string) => void
 
   saveCustomHardware: (hw: HardwareModel) => Result
   /** Ersetzt alle Daten, z. B. beim Einspielen einer Sicherung */
@@ -74,6 +78,28 @@ function makeRack(name: string, config: RackConfig = DEFAULT_RACK_CONFIG): Rack 
     createdAt: ts,
     updatedAt: ts,
   }
+}
+
+/** Beispielwerte der letzten 7 Tage, stündlich; am fünften Tag ein kurzer Temperaturanstieg */
+function demoReadings(now = new Date()): Reading[] {
+  const end = new Date(now)
+  end.setMinutes(0, 0, 0)
+  const out: Reading[] = []
+  for (let h = 7 * 24; h >= 0; h--) {
+    const t = new Date(end.getTime() - h * 3_600_000)
+    const day = Math.sin(((t.getHours() - 9) / 24) * 2 * Math.PI)
+    const noise = Math.sin(h * 1.7) * 0.4 + Math.sin(h * 0.37) * 0.3
+    const spike = h >= 62 && h <= 66 ? 5.5 - Math.abs(h - 64) * 1.2 : 0
+    const inlet = 22 + day * 1.3 + noise + spike
+    out.push({
+      id: newId(), at: t.toISOString(), source: 'demo',
+      inletC: Math.round(inlet * 10) / 10,
+      outletC: Math.round((inlet + 11 + day * 1.5 + noise) * 10) / 10,
+      humidityPct: Math.round(45 - day * 4 + Math.sin(h * 0.9) * 2),
+      powerW: Math.round(4450 + day * 260 + Math.sin(h * 2.3) * 90 + (t.getDay() % 6 === 0 ? -250 : 0)),
+    })
+  }
+  return out
 }
 
 export function demoRack(): Rack {
@@ -148,6 +174,7 @@ export function demoRack(): Rack {
       { id: newId(), date: '2026-09-02', author: 'IT-Betrieb', text: 'Schrank in Betrieb genommen.' },
     ],
   }
+  rack.readings = demoReadings()
   rack.power.ampsPerFeed = 32
   rack.power.upsCapacityW = 6000
   return rack
@@ -346,6 +373,21 @@ export const useRackStore = create<RackState>()(
           }))
           return { ok: true, id: item.id }
         },
+
+        addReadings: (rackId, readings) => {
+          for (const r of readings) {
+            const problem = validateReading(r)
+            if (problem) return { ok: false, reason: problem }
+          }
+          const items: Reading[] = readings.map((r) => ({ ...r, at: new Date(r.at).toISOString(), id: newId() }))
+          updateRack(rackId, (rk) => ({ ...rk, readings: mergeReadings(rk.readings ?? [], items) }))
+          return { ok: true }
+        },
+
+        removeReading: (rackId, readingId) =>
+          updateRack(rackId, (r) => ({ ...r, readings: (r.readings ?? []).filter((x) => x.id !== readingId) })),
+
+        clearReadings: (rackId) => updateRack(rackId, (r) => ({ ...r, readings: [] })),
 
         removeChange: (rackId, entryId) =>
           updateRack(rackId, (r) => ({ ...r, docs: { ...r.docs, changelog: (r.docs?.changelog ?? []).filter((e) => e.id !== entryId) } })),

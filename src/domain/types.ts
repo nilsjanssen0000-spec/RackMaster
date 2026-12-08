@@ -207,6 +207,23 @@ export interface RackDocs {
   changelog?: ChangeEntry[]
 }
 
+/** Messwert eines Schranks (manuell erfasst oder importiert) */
+export interface Reading {
+  id: string
+  /** Zeitpunkt als ISO-Datum mit Uhrzeit */
+  at: string
+  /** Zuluft-/Ansaugtemperatur vorn in °C */
+  inletC?: number
+  /** Ablufttemperatur hinten in °C */
+  outletC?: number
+  /** Relative Luftfeuchte in % */
+  humidityPct?: number
+  /** Gemessene Gesamtleistung in W */
+  powerW?: number
+  /** Herkunft: manuell, CSV-Import oder Beispielwerte der Demo */
+  source?: 'manual' | 'import' | 'demo'
+}
+
 export interface Rack {
   id: string
   name: string
@@ -220,6 +237,8 @@ export interface Rack {
   cables?: Cable[]
   /** Dokumentation (optional für ältere Daten) */
   docs?: RackDocs
+  /** Messwerte für das Monitoring (optional für ältere Daten) */
+  readings?: Reading[]
   createdAt: string
   updatedAt: string
 }

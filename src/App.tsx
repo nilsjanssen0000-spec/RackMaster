@@ -7,6 +7,7 @@ import { Dashboard } from './views/Dashboard'
 import { HardwareLibrary } from './views/HardwareLibrary'
 import { Documentation } from './views/Documentation'
 import { Inventory } from './views/Inventory'
+import { Monitoring } from './views/Monitoring'
 import { NetworkPlanner } from './views/NetworkPlanner'
 import { Placeholder } from './views/Placeholder'
 import { PowerManager } from './views/PowerManager'
@@ -31,6 +32,7 @@ export default function App() {
         {view === 'cables' && <CableManager />}
         {view === 'network' && <NetworkPlanner />}
         {view === 'docs' && <Documentation />}
+        {view === 'monitoring' && <Monitoring />}
         {view === 'reports' && <Reports />}
         {view === 'settings' && <Settings />}
         {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}

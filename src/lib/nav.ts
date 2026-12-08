@@ -10,7 +10,7 @@ export const NAV: { id: ViewId; label: string; hint: string; ready: boolean }[] 
   { id: 'cooling', label: 'Cooling Manager', hint: 'Temperatur und Luftstrom', ready: true },
   { id: 'cables', label: 'Cable Manager', hint: 'Kabelverbindungen planen', ready: true },
   { id: 'inventory', label: 'Inventory', hint: 'Hardwareinventar', ready: true },
-  { id: 'monitoring', label: 'Monitoring', hint: 'Live-Überwachung', ready: false },
+  { id: 'monitoring', label: 'Monitoring', hint: 'Messwerte und Alarme', ready: true },
   { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: true },
   { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: true },
   { id: 'settings', label: 'Settings', hint: 'Einstellungen und Benutzer', ready: true },

@@ -44,6 +44,15 @@ function checkRack(r: unknown, i: number): string | null {
       }
     }
   }
+  if (r.readings !== undefined) {
+    if (!Array.isArray(r.readings)) return `${where}: Messwerte sind ungültig.`
+    for (const [j, m] of r.readings.entries()) {
+      if (!isObj(m) || !isStr(m.id) || !isStr(m.at)) return `${where}, Messwert ${j + 1}: ungültige Daten.`
+      for (const k of ['inletC', 'outletC', 'humidityPct', 'powerW']) {
+        if (m[k] !== undefined && !isNum(m[k])) return `${where}, Messwert ${j + 1}: ${k} ist keine Zahl.`
+      }
+    }
+  }
   if (r.docs !== undefined) {
     if (!isObj(r.docs)) return `${where}: Dokumentation ist ungültig.`
     if (r.docs.changelog !== undefined) {
