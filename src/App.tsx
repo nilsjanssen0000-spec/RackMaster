@@ -6,6 +6,7 @@ import { CoolingManager } from './views/CoolingManager'
 import { Dashboard } from './views/Dashboard'
 import { HardwareLibrary } from './views/HardwareLibrary'
 import { Inventory } from './views/Inventory'
+import { NetworkPlanner } from './views/NetworkPlanner'
 import { Placeholder } from './views/Placeholder'
 import { PowerManager } from './views/PowerManager'
 import { RackDesigner } from './views/RackDesigner'
@@ -27,6 +28,7 @@ export default function App() {
         {view === 'inventory' && <Inventory />}
         {view === 'cooling' && <CoolingManager />}
         {view === 'cables' && <CableManager />}
+        {view === 'network' && <NetworkPlanner />}
         {view === 'reports' && <Reports />}
         {view === 'settings' && <Settings />}
         {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}
