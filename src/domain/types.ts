@@ -93,12 +93,38 @@ export interface HardwareModel {
   custom?: boolean
 }
 
+export type InventoryStatus = 'planned' | 'ordered' | 'installed' | 'defective' | 'retired'
+
+export const INVENTORY_STATUS_LABELS: Record<InventoryStatus, string> = {
+  planned: 'Geplant',
+  ordered: 'Bestellt',
+  installed: 'Installiert',
+  defective: 'Defekt',
+  retired: 'Ausgemustert',
+}
+
+/** Inventardaten eines konkreten Geräts im Schrank */
+export interface InventoryInfo {
+  status?: InventoryStatus
+  serialNumber?: string
+  assetTag?: string
+  /** ISO-Datum JJJJ-MM-TT */
+  purchaseDate?: string
+  /** ISO-Datum JJJJ-MM-TT */
+  warrantyUntil?: string
+  /** Tatsächlicher Kaufpreis; sonst gilt der Katalogpreis */
+  priceEur?: number
+  supplier?: string
+  notes?: string
+}
+
 export interface PlacedDevice {
   id: string
   hardwareId: string
   /** Unterste belegte Höheneinheit, 1-basiert von unten */
   positionU: number
   label?: string
+  inventory?: InventoryInfo
 }
 
 export interface Rack {

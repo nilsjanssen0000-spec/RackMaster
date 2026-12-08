@@ -220,3 +220,11 @@ input:disabled { opacity: .6; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .page { padding: 18px; }
 }
+
+/* Inventar-Status */
+.pill.status-planned { color: #9aa4b2; }
+.pill.status-ordered { color: #4aa3ff; background: rgba(74,163,255,.12); }
+.pill.status-installed { color: var(--ok); background: rgba(52,195,122,.12); }
+.pill.status-defective { color: var(--err); background: rgba(255,92,92,.12); }
+.pill.status-retired { color: var(--muted); text-decoration: line-through; }
+.filters .check-row { margin: 0; }

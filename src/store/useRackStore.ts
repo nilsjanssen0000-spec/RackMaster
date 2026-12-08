@@ -5,7 +5,7 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { HardwareModel, PowerConfig, Rack, RackConfig } from '../domain/types'
+import type { HardwareModel, InventoryInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -30,6 +30,7 @@ interface RackState {
   moveDevice: (rackId: string, deviceId: string, positionU: number) => Result
   removeDevice: (rackId: string, deviceId: string) => void
   setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
+  updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
 
   saveCustomHardware: (hw: HardwareModel) => Result
   deleteCustomHardware: (id: string) => Result
@@ -83,6 +84,14 @@ function demoRack(): Rack {
     ['ubnt-udm-pro', 42],
   ]
   rack.devices = place.map(([hardwareId, positionU]) => ({ id: newId(), hardwareId, positionU }))
+  // Beispiel-Inventardaten für einige Geräte
+  const inv: Record<number, PlacedDevice['inventory']> = {
+    4: { serialNumber: 'DL7X9K3', assetTag: 'INV-1001', purchaseDate: '2024-03-12', warrantyUntil: '2027-03-11', supplier: 'Dell Direkt' },
+    5: { serialNumber: 'DL7X9K4', assetTag: 'INV-1002', purchaseDate: '2024-03-12', warrantyUntil: '2027-03-11', supplier: 'Dell Direkt' },
+    6: { serialNumber: 'CZ2381ABC', assetTag: 'INV-1003', purchaseDate: '2021-11-02', warrantyUntil: '2024-11-01', status: 'installed' },
+    13: { serialNumber: 'FOC2741X0AB', assetTag: 'INV-1010', purchaseDate: '2023-06-20', warrantyUntil: '2028-06-19' },
+  }
+  rack.devices.forEach((d, i) => { if (inv[i]) d.inventory = inv[i] })
   rack.power.ampsPerFeed = 32
   rack.power.upsCapacityW = 6000
   return rack
@@ -201,6 +210,21 @@ export const useRackStore = create<RackState>()(
           updateRack(rackId, (r) => ({
             ...r,
             devices: r.devices.map((d) => (d.id === deviceId ? { ...d, label: label.trim() || undefined } : d)),
+          })),
+
+        updateInventory: (rackId, deviceId, patch) =>
+          updateRack(rackId, (r) => ({
+            ...r,
+            devices: r.devices.map((d) => {
+              if (d.id !== deviceId) return d
+              const merged: InventoryInfo = { ...d.inventory, ...patch }
+              // Leere Werte entfernen, damit die gespeicherten Daten schlank bleiben
+              for (const k of Object.keys(merged) as (keyof InventoryInfo)[]) {
+                const v = merged[k]
+                if (v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v))) delete merged[k]
+              }
+              return { ...d, inventory: Object.keys(merged).length ? merged : undefined }
+            }),
           })),
 
         saveCustomHardware: (hw) => {

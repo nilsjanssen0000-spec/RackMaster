@@ -1,7 +1,9 @@
 import { Sidebar } from './components/Sidebar'
+import { NAV } from './lib/nav'
 import { useView } from './lib/router'
 import { Dashboard } from './views/Dashboard'
 import { HardwareLibrary } from './views/HardwareLibrary'
+import { Inventory } from './views/Inventory'
 import { Placeholder } from './views/Placeholder'
 import { PowerManager } from './views/PowerManager'
 import { RackDesigner } from './views/RackDesigner'
@@ -18,7 +20,8 @@ export default function App() {
         {view === 'rack-library' && <RackLibrary />}
         {view === 'hardware' && <HardwareLibrary />}
         {view === 'power' && <PowerManager />}
-        {!['dashboard', 'designer', 'rack-library', 'hardware', 'power'].includes(view) && <Placeholder view={view} />}
+        {view === 'inventory' && <Inventory />}
+        {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}
       </main>
     </div>
   )
