@@ -1,0 +1,267 @@
+import { useMemo } from 'react'
+import { create } from 'zustand'
+import { createJSONStorage, persist } from 'zustand/middleware'
+import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
+import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
+import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
+import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
+import type { HardwareModel, PowerConfig, Rack, RackConfig } from '../domain/types'
+
+export type Result = { ok: true; id?: string } | { ok: false; reason: string }
+
+interface RackState {
+  racks: Rack[]
+  customHardware: HardwareModel[]
+  activeRackId: string | null
+  /** Auswahl im Designer (nicht persistiert) */
+  selectedDeviceId: string | null
+
+  setActiveRack: (id: string | null) => void
+  selectDevice: (id: string | null) => void
+
+  createRack: (name: string, config?: RackConfig) => string
+  duplicateRack: (id: string) => string | null
+  renameRack: (id: string, name: string, location?: string) => void
+  deleteRack: (id: string) => void
+  updateConfig: (id: string, patch: Partial<RackConfig>) => Result
+  updatePower: (id: string, patch: Partial<PowerConfig>) => void
+
+  addDevice: (rackId: string, hardwareId: string, positionU?: number) => Result
+  moveDevice: (rackId: string, deviceId: string, positionU: number) => Result
+  removeDevice: (rackId: string, deviceId: string) => void
+  setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
+
+  saveCustomHardware: (hw: HardwareModel) => Result
+  deleteCustomHardware: (id: string) => Result
+}
+
+const newId = () => crypto.randomUUID()
+const now = () => new Date().toISOString()
+
+export function allHardware(custom: HardwareModel[]): HardwareModel[] {
+  return [...HARDWARE_CATALOG, ...custom]
+}
+
+function lookupFor(state: Pick<RackState, 'customHardware'>): HardwareLookup {
+  return makeLookup(allHardware(state.customHardware))
+}
+
+function makeRack(name: string, config: RackConfig = DEFAULT_RACK_CONFIG): Rack {
+  const ts = now()
+  return {
+    id: newId(),
+    name: name.trim() || 'Neuer Schrank',
+    location: '',
+    config: { ...config },
+    power: { ...DEFAULT_POWER },
+    devices: [],
+    createdAt: ts,
+    updatedAt: ts,
+  }
+}
+
+function demoRack(): Rack {
+  const rack = makeRack('Demo: Serverraum A-01')
+  rack.location = 'Gebäude A, Raum 0.12'
+  const place: [string, number][] = [
+    ['apc-srt3000', 1],
+    ['apc-srt3000', 3],
+    ['dell-me5024', 6],
+    ['synology-rs3621xs', 9],
+    ['dell-r760', 12],
+    ['dell-r760', 14],
+    ['hpe-dl380-g11', 16],
+    ['dell-r660', 19],
+    ['dell-r660', 20],
+    ['hpe-dl360-g11', 21],
+    ['kvm-console-1u', 24],
+    ['patch-24-cat6a', 36],
+    ['cable-mgr-1u', 37],
+    ['cisco-c9300-48p', 38],
+    ['cable-mgr-1u', 39],
+    ['patch-24-cat6a', 40],
+    ['ubnt-udm-pro', 42],
+  ]
+  rack.devices = place.map(([hardwareId, positionU]) => ({ id: newId(), hardwareId, positionU }))
+  rack.power.ampsPerFeed = 32
+  rack.power.upsCapacityW = 6000
+  return rack
+}
+
+const touch = (r: Rack): Rack => ({ ...r, updatedAt: now() })
+
+export const useRackStore = create<RackState>()(
+  persist(
+    (set, get) => {
+      const updateRack = (id: string, fn: (r: Rack) => Rack) =>
+        set((s) => ({ racks: s.racks.map((r) => (r.id === id ? touch(fn(r)) : r)) }))
+
+      const initial = demoRack()
+
+      return {
+        racks: [initial],
+        customHardware: [],
+        activeRackId: initial.id,
+        selectedDeviceId: null,
+
+        setActiveRack: (id) => set({ activeRackId: id, selectedDeviceId: null }),
+        selectDevice: (id) => set({ selectedDeviceId: id }),
+
+        createRack: (name, config) => {
+          const rack = makeRack(name, config)
+          set((s) => ({ racks: [...s.racks, rack], activeRackId: rack.id, selectedDeviceId: null }))
+          return rack.id
+        },
+
+        duplicateRack: (id) => {
+          const src = get().racks.find((r) => r.id === id)
+          if (!src) return null
+          const ts = now()
+          const copy: Rack = {
+            ...structuredClone(src),
+            id: newId(),
+            name: `${src.name} (Kopie)`,
+            devices: src.devices.map((d) => ({ ...d, id: newId() })),
+            createdAt: ts,
+            updatedAt: ts,
+          }
+          set((s) => ({ racks: [...s.racks, copy] }))
+          return copy.id
+        },
+
+        renameRack: (id, name, location) =>
+          updateRack(id, (r) => ({ ...r, name: name.trim() || r.name, location: location ?? r.location })),
+
+        deleteRack: (id) =>
+          set((s) => {
+            const racks = s.racks.filter((r) => r.id !== id)
+            const activeRackId = s.activeRackId === id ? (racks[0]?.id ?? null) : s.activeRackId
+            return { racks, activeRackId, selectedDeviceId: null }
+          }),
+
+        updateConfig: (id, patch) => {
+          const s = get()
+          const rack = s.racks.find((r) => r.id === id)
+          if (!rack) return { ok: false, reason: 'Schrank nicht gefunden.' }
+          const next = { ...rack.config, ...patch }
+          if (next.heightU < rack.config.heightU) {
+            const lookup = lookupFor(s)
+            const blocking = rack.devices.some((d) => {
+              const hw = lookup(d.hardwareId)
+              return hw && occupiesUnits(hw) && d.positionU + hw.heightU - 1 > next.heightU
+            })
+            if (blocking) {
+              return { ok: false, reason: `Geräte oberhalb von U${next.heightU} müssen zuerst verschoben oder entfernt werden.` }
+            }
+          }
+          updateRack(id, (r) => ({ ...r, config: next }))
+          return { ok: true }
+        },
+
+        updatePower: (id, patch) => updateRack(id, (r) => ({ ...r, power: { ...r.power, ...patch } })),
+
+        addDevice: (rackId, hardwareId, positionU) => {
+          const s = get()
+          const rack = s.racks.find((r) => r.id === rackId)
+          const lookup = lookupFor(s)
+          const hw = lookup(hardwareId)
+          if (!rack || !hw) return { ok: false, reason: 'Schrank oder Komponente nicht gefunden.' }
+          const pos = positionU ?? findFreeSlot(rack, hw, lookup)
+          if (pos === null) return { ok: false, reason: `Kein zusammenhängender Platz für ${hw.heightU}U frei.` }
+          const check: PlaceCheck = canPlace(rack, hw, pos, lookup)
+          if (!check.ok) return check
+          const id = newId()
+          updateRack(rackId, (r) => ({ ...r, devices: [...r.devices, { id, hardwareId, positionU: pos }] }))
+          set({ selectedDeviceId: id })
+          return { ok: true, id }
+        },
+
+        moveDevice: (rackId, deviceId, positionU) => {
+          const s = get()
+          const rack = s.racks.find((r) => r.id === rackId)
+          const dev = rack?.devices.find((d) => d.id === deviceId)
+          const lookup = lookupFor(s)
+          const hw = dev && lookup(dev.hardwareId)
+          if (!rack || !dev || !hw) return { ok: false, reason: 'Gerät nicht gefunden.' }
+          const check = canPlace(rack, hw, positionU, lookup, deviceId)
+          if (!check.ok) return check
+          updateRack(rackId, (r) => ({
+            ...r,
+            devices: r.devices.map((d) => (d.id === deviceId ? { ...d, positionU } : d)),
+          }))
+          return { ok: true }
+        },
+
+        removeDevice: (rackId, deviceId) => {
+          updateRack(rackId, (r) => ({ ...r, devices: r.devices.filter((d) => d.id !== deviceId) }))
+          if (get().selectedDeviceId === deviceId) set({ selectedDeviceId: null })
+        },
+
+        setDeviceLabel: (rackId, deviceId, label) =>
+          updateRack(rackId, (r) => ({
+            ...r,
+            devices: r.devices.map((d) => (d.id === deviceId ? { ...d, label: label.trim() || undefined } : d)),
+          })),
+
+        saveCustomHardware: (hw) => {
+          if (!hw.manufacturer.trim() || !hw.model.trim()) {
+            return { ok: false, reason: 'Hersteller und Modell sind Pflichtfelder.' }
+          }
+          if (!Number.isInteger(hw.heightU) || hw.heightU < 0 || hw.heightU > 47) {
+            return { ok: false, reason: 'Höhe muss eine ganze Zahl zwischen 0 und 47 U sein.' }
+          }
+          const numeric: [string, number][] = [
+            ['Breite', hw.widthMm],
+            ['Tiefe', hw.depthMm],
+            ['Gewicht', hw.weightKg],
+            ['Stromverbrauch', hw.powerW],
+            ['Netzwerkports', hw.networkPorts],
+          ]
+          for (const [label, v] of numeric) {
+            if (!Number.isFinite(v) || v < 0) return { ok: false, reason: `${label} muss eine Zahl ≥ 0 sein.` }
+          }
+          const isCatalog = HARDWARE_CATALOG.some((m) => m.id === hw.id)
+          if (isCatalog) return { ok: false, reason: 'Katalogeinträge können nicht überschrieben werden.' }
+          const item: HardwareModel = { ...hw, id: hw.id || newId(), custom: true }
+          set((s) => {
+            const exists = s.customHardware.some((m) => m.id === item.id)
+            return {
+              customHardware: exists
+                ? s.customHardware.map((m) => (m.id === item.id ? item : m))
+                : [...s.customHardware, item],
+            }
+          })
+          return { ok: true, id: item.id }
+        },
+
+        deleteCustomHardware: (id) => {
+          const used = get().racks.filter((r) => r.devices.some((d) => d.hardwareId === id))
+          if (used.length > 0) {
+            return { ok: false, reason: `Wird noch verwendet in: ${used.map((r) => r.name).join(', ')}.` }
+          }
+          set((s) => ({ customHardware: s.customHardware.filter((m) => m.id !== id) }))
+          return { ok: true }
+        },
+      }
+    },
+    {
+      name: 'rackmaster-v1',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId }),
+    },
+  ),
+)
+
+/** Hook: Lookup über Katalog + eigene Komponenten */
+export function useHardwareLookup(): { lookup: HardwareLookup; all: HardwareModel[] } {
+  const custom = useRackStore((s) => s.customHardware)
+  return useMemo(() => {
+    const all = allHardware(custom)
+    return { lookup: makeLookup(all), all }
+  }, [custom])
+}
+
+export function useActiveRack(): Rack | undefined {
+  return useRackStore((s) => s.racks.find((r) => r.id === s.activeRackId))
+}

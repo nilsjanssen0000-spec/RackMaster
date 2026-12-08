@@ -1,0 +1,63 @@
+# RackMaster
+
+Serverschrank-Konfigurator als Web-App. **Build. Configure. Visualize. Manage.**
+
+Erste lauffähige Version (Stand 2026-12-07). Alle Daten werden lokal im Browser gespeichert (localStorage), es gibt noch kein Backend.
+
+## Starten
+
+```bash
+npm install
+npm run dev        # Entwicklungsserver, http://localhost:5173
+npm run build      # Typprüfung + Produktionsbuild nach dist/
+npm test           # Unit-Tests (Vitest)
+npm run lint       # oxlint
+```
+
+Voraussetzung: Node.js 20 oder neuer.
+
+## Umfang dieser Version
+
+| Bereich | Stand |
+| --- | --- |
+| Dashboard | Übersicht aller Schränke mit Belegung, Leistung, Reserve, Gewicht, Wert, Hinweisen; anlegen, duplizieren, löschen |
+| Rack Designer | 3D-Ansicht (drehen/zoomen), Höhen 6U–47U, Breite 600/800 mm, Tiefe 600–1.200 mm, Wand/freistehend, Glas-/perforierte/offene Türen vorn und hinten (öffnen animiert), Seitenwände einzeln, Montageschienen verstellbar, Füße/Rollen/Sockel mit Höhe, Traglast. Geräte per Drag & Drop oder „+“ platzieren, verschieben, benennen, entfernen. Prüfung auf Überschneidung, Überstand, Gerätetiefe, Traglast, Strom |
+| Rack Library | 5 Vorlagen (Wandverteiler 12U bis Serverschrank 47U XL) |
+| Hardware Library | 29 Beispielgeräte (Dell, HPE, Lenovo, Fujitsu, Supermicro, Cisco, Ubiquiti, MikroTik, TP-Link, Netgear, APC, Eaton, Synology, QNAP) in allen 8 Geräteklassen; Filter nach Kategorie/Hersteller/Suche; eigene Komponenten mit allen Datenfeldern der Spezifikation anlegen, bearbeiten, löschen |
+| Power Manager | Summe Watt, Planungskapazität aus Spannung × Absicherung × Einspeisungen, A/B-Redundanz, Reserve, Last je Einspeisung, USV-Auslastung, Warnschwelle, Aufteilung nach Kategorie und Verbraucher |
+| Network, Cooling, Cable, Inventory, Monitoring, Documentation, Reports, Settings | Platzhalter mit geplantem Umfang |
+
+Die technischen Werte der Beispielgeräte sind gerundete Planungs-Richtwerte, keine verbindlichen Herstellerangaben.
+
+## Architektur
+
+- **React 19 + TypeScript + Vite**, 3D mit **three.js** über `@react-three/fiber` und `@react-three/drei`
+- **Zustand** als Store mit `persist` (localStorage, Schlüssel `rackmaster-v1`, versioniert für spätere Migrationen)
+- Die fachliche Logik ist UI-unabhängig und getestet:
+  - `src/domain/types.ts` – Datenmodell (Maße in mm, Leistung in W, Gewicht in kg)
+  - `src/domain/rackLogic.ts` – Belegung, Platzierungsprüfung, Strom, Kennzahlen, Validierung
+  - `src/domain/rackLogic.test.ts` – Unit-Tests
+- `src/data/` – Gerätekatalog und Schrankvorlagen
+- `src/store/useRackStore.ts` – Zustand und Aktionen (alle Änderungen laufen hier durch und werden validiert)
+- `src/components/rack3d/` – 3D-Modell; Gerätefronten werden prozedural per Canvas gezeichnet (keine externen Assets)
+- `src/views/` – eine Datei je Menüpunkt; Navigation über Hash-Routen (`#/designer`, `#/power`, …)
+
+### Weg zu einer Kundenversion
+
+Der Konfigurator soll später auch für Kunden nutzbar sein. Dafür ist vorbereitet, dass alle Datenänderungen zentral im Store passieren. Nächste Schritte wären ein Backend (z. B. Postgres) mit Benutzern, Rollen und Mandanten, das den localStorage-`persist` ersetzt, sowie eine Trennung von globalem Herstellerkatalog und mandanteneigenen Komponenten.
+
+## Bekannte Einschränkungen
+
+- Daten nur lokal im Browser, kein Login, keine Mehrbenutzerfähigkeit
+- 3D-Modelle (GLB) für eigene Komponenten können als URL hinterlegt, aber noch nicht geladen werden
+- Platzierung per Drag & Drop in der 2D-Belegung, nicht direkt in der 3D-Ansicht
+- Der 3D-Teil (three.js) ist ein ca. 1 MB großer Chunk, der nur im Rack Designer nachgeladen wird
+
+## Mac-App (.dmg)
+
+```bash
+npm run app:start   # App in einem Electron-Fenster starten
+npm run app:dmg     # .dmg nach release/ bauen (nur auf macOS)
+```
+
+Die App ist nicht signiert und nicht notarisiert. Auf einem fremden Mac beim ersten Start: Rechtsklick auf die App → Öffnen.
