@@ -251,3 +251,19 @@ input:disabled { opacity: .6; }
 .settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
 .settings-grid .facts { grid-template-columns: repeat(4, 1fr); margin-bottom: 10px; }
 .toast.inline.ok { background: rgba(52,195,122,.1); border-color: rgba(52,195,122,.4); color: #bff0d5; }
+
+/* Cooling */
+.cooling-grid { display: grid; grid-template-columns: 320px 1fr 200px; gap: 14px; margin-bottom: 14px; }
+.cooling-viewport { position: relative; padding: 0; overflow: hidden; min-height: 620px; }
+.hint-list { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 12.5px; color: #e9d6a8; }
+.heat-legend { height: 10px; border-radius: 999px; background: linear-gradient(90deg, hsl(220,85%,50%), hsl(165,85%,52%), hsl(110,85%,55%), hsl(55,85%,52%), hsl(0,85%,50%)); margin-bottom: 4px; }
+.thermal-column ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; max-height: 620px; overflow-y: auto; }
+.thermal-column li { display: grid; grid-template-columns: 24px 1fr 44px; gap: 6px; align-items: center; font-size: 10.5px; height: 13px; }
+.tc-u { color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+.tc-bar { height: 11px; border-radius: 2px; }
+.tc-t { font-variant-numeric: tabular-nums; }
+.tc-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+.temp-input { width: 100px; padding: 4px 6px; }
+.selected-row td { background: rgba(79,124,255,.1); }
+.table tbody tr { cursor: default; }
+@media (max-width: 1200px) { .cooling-grid { grid-template-columns: 1fr; } .cooling-viewport { min-height: 480px; } }

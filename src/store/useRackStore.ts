@@ -5,7 +5,8 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { HardwareModel, InventoryInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
+import type { CoolingConfig, HardwareModel, InventoryInfo, PlacedDevice, PowerConfig, Rack, RackConfig } from '../domain/types'
+import { DEFAULT_COOLING } from '../domain/cooling'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -25,6 +26,8 @@ interface RackState {
   deleteRack: (id: string) => void
   updateConfig: (id: string, patch: Partial<RackConfig>) => Result
   updatePower: (id: string, patch: Partial<PowerConfig>) => void
+  updateCooling: (id: string, patch: Partial<CoolingConfig>) => void
+  setMeasuredInlet: (rackId: string, deviceId: string, tempC: number | undefined) => void
 
   addDevice: (rackId: string, hardwareId: string, positionU?: number) => Result
   moveDevice: (rackId: string, deviceId: string, positionU: number) => Result
@@ -172,6 +175,19 @@ export const useRackStore = create<RackState>()(
         },
 
         updatePower: (id, patch) => updateRack(id, (r) => ({ ...r, power: { ...r.power, ...patch } })),
+
+        updateCooling: (id, patch) =>
+          updateRack(id, (r) => ({ ...r, cooling: { ...DEFAULT_COOLING, ...r.cooling, ...patch } })),
+
+        setMeasuredInlet: (rackId, deviceId, tempC) =>
+          updateRack(rackId, (r) => ({
+            ...r,
+            devices: r.devices.map((d) => {
+              if (d.id !== deviceId) return d
+              const { measuredInletC: _old, ...rest } = d
+              return tempC === undefined || !Number.isFinite(tempC) ? rest : { ...rest, measuredInletC: tempC }
+            }),
+          })),
 
         addDevice: (rackId, hardwareId, positionU) => {
           const s = get()

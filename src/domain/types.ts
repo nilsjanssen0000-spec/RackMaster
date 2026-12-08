@@ -31,6 +31,15 @@ export interface PowerConfig {
   warnThresholdPct: number
 }
 
+export interface CoolingConfig {
+  /** Zulufttemperatur im Kaltgang in °C */
+  inletTempC: number
+  /** Verfügbare Kühlleistung für diesen Schrank in Watt (0 = unbekannt) */
+  coolingCapacityW: number
+  /** Kalt-/Warmgang-Einhausung vorhanden (weniger Rückströmung) */
+  containment: boolean
+}
+
 export interface RackConfig {
   heightU: RackHeightU
   widthMm: RackWidthMm
@@ -125,6 +134,8 @@ export interface PlacedDevice {
   positionU: number
   label?: string
   inventory?: InventoryInfo
+  /** Gemessene Ansaugtemperatur in °C (überschreibt die Schätzung) */
+  measuredInletC?: number
 }
 
 export interface Rack {
@@ -133,6 +144,8 @@ export interface Rack {
   location: string
   config: RackConfig
   power: PowerConfig
+  /** Optional, damit ältere Daten ohne Kühlungsangaben gültig bleiben */
+  cooling?: CoolingConfig
   devices: PlacedDevice[]
   createdAt: string
   updatedAt: string

@@ -29,6 +29,8 @@ export interface RackModelProps {
   showSideWalls: boolean
   errorDeviceIds: Set<string>
   onSelect: (id: string | null) => void
+  /** Optionale Heatmap: Gerätefarbe nach Ansaugtemperatur und Abluftfarbe je HE (Index 0 = U1) */
+  heat?: { deviceColors: Map<string, string>; exhaustColors: string[] }
 }
 
 
@@ -100,7 +102,7 @@ function Door({ type, width, height, hingeX, z, open, rear }: {
   )
 }
 
-function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSelect }: {
+function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSelect, heatColor }: {
   device: PlacedDevice
   hw: HardwareModel
   rack: Rack
@@ -109,6 +111,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   selected: boolean
   hasError: boolean
   onSelect: (id: string) => void
+  heatColor?: string
 }) {
   const tex = useMemo(() => faceTexture(hw), [hw])
   const click = (e: ThreeEvent<MouseEvent>) => {
@@ -131,7 +134,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   const h = mm(hw.heightU * U_MM) - 0.0015
   const y = baseY + mm(FRAME_BOTTOM_MM + (device.positionU - 1) * U_MM) + h / 2 + 0.00075
   const depth = Math.max(0.02, mm(hw.depthMm))
-  const bodyColor = new THREE.Color(hw.color).multiplyScalar(0.7)
+  const bodyColor = heatColor ? new THREE.Color(heatColor).multiplyScalar(0.6) : new THREE.Color(hw.color).multiplyScalar(0.7)
   return (
     <group onClick={click}>
       <mesh position={[0, y, frontRailZ - depth / 2]} castShadow receiveShadow>
@@ -144,7 +147,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
         <meshStandardMaterial attach="material-1" color={hw.color} />
         <meshStandardMaterial attach="material-2" color={hw.color} />
         <meshStandardMaterial attach="material-3" color={hw.color} />
-        <meshStandardMaterial attach="material-4" map={tex} metalness={0.15} roughness={0.6} emissive={selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#000'} emissiveIntensity={selected ? 0.12 : hasError ? 0.2 : 0} />
+        <meshStandardMaterial attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#000')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 0} />
         <meshStandardMaterial attach="material-5" color={hw.color} />
         {selected && <Edges color="#5b8cff" lineWidth={2} />}
       </mesh>
@@ -152,7 +155,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   )
 }
 
-export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect }: RackModelProps) {
+export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat }: RackModelProps) {
   const c = rack.config
   const { W, D, H, lift } = rackDimensions(rack)
   const cx = H / 2 + lift
@@ -231,9 +234,19 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
             selected={d.id === selectedId}
             hasError={errorDeviceIds.has(d.id)}
             onSelect={onSelect}
+            heatColor={heat?.deviceColors.get(d.id)}
           />
         )
       })}
+
+      {/* Abluftfahne der Heatmap hinter den Geräten */}
+      {heat &&
+        heat.exhaustColors.map((color, i) => (
+          <mesh key={`hx${i}`} position={[0, lift + mm(FRAME_BOTTOM_MM + (i + 0.5) * U_MM), rearRailZ - 0.06]}>
+            <boxGeometry args={[FACE_W * 0.95, mm(U_MM) * 0.98, 0.1]} />
+            <meshBasicMaterial color={color} transparent opacity={0.28} depthWrite={false} />
+          </mesh>
+        ))}
 
       {/* Türen */}
       <group position={[0, cx, 0]}>
