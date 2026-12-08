@@ -9,6 +9,7 @@ import { PowerManager } from './views/PowerManager'
 import { RackDesigner } from './views/RackDesigner'
 import { RackLibrary } from './views/RackLibrary'
 import { Reports } from './views/Reports'
+import { Settings } from './views/Settings'
 
 export default function App() {
   const view = useView()
@@ -23,6 +24,7 @@ export default function App() {
         {view === 'power' && <PowerManager />}
         {view === 'inventory' && <Inventory />}
         {view === 'reports' && <Reports />}
+        {view === 'settings' && <Settings />}
         {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}
       </main>
     </div>

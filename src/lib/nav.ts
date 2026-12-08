@@ -13,5 +13,5 @@ export const NAV: { id: ViewId; label: string; hint: string; ready: boolean }[] 
   { id: 'monitoring', label: 'Monitoring', hint: 'Live-Überwachung', ready: false },
   { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: false },
   { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: true },
-  { id: 'settings', label: 'Settings', hint: 'Einstellungen und Benutzer', ready: false },
+  { id: 'settings', label: 'Settings', hint: 'Einstellungen und Benutzer', ready: true },
 ]

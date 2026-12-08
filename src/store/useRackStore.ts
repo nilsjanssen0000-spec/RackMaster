@@ -33,6 +33,10 @@ interface RackState {
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
 
   saveCustomHardware: (hw: HardwareModel) => Result
+  /** Ersetzt alle Daten, z. B. beim Einspielen einer Sicherung */
+  replaceAll: (racks: Rack[], customHardware: HardwareModel[]) => void
+  /** Setzt auf den Auslieferungszustand mit Demo-Schrank zurück */
+  resetToDemo: () => void
   deleteCustomHardware: (id: string) => Result
 }
 
@@ -256,6 +260,14 @@ export const useRackStore = create<RackState>()(
             }
           })
           return { ok: true, id: item.id }
+        },
+
+        replaceAll: (racks, customHardware) =>
+          set({ racks, customHardware, activeRackId: racks[0]?.id ?? null, selectedDeviceId: null }),
+
+        resetToDemo: () => {
+          const demo = demoRack()
+          set({ racks: [demo], customHardware: [], activeRackId: demo.id, selectedDeviceId: null })
         },
 
         deleteCustomHardware: (id) => {
