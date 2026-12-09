@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { filterHardware } from '../domain/hardwareFilter'
 import { Icon } from '../components/Icon'
-import { faceThumbnail } from '../components/rack3d/textures'
+import { FaceThumb } from '../components/FaceThumb'
 import { heatBtuH } from '../domain/rackLogic'
 import type { Category, HardwareModel, MountType } from '../domain/types'
 import { CATEGORY_LABELS, MOUNT_LABELS, W_TO_BTU } from '../domain/types'
@@ -86,7 +86,7 @@ export function HardwareLibrary() {
               <tr key={m.id}>
                 <td>
                   <div className="hw-cell">
-                    {m.imageUrl ? <img src={m.imageUrl} alt="" /> : m.mountType === 'zeroU' ? <span className={`cat-dot big cat-${m.category}`} aria-hidden="true" /> : <img className="hw-face" src={faceThumbnail(m)} alt="" />}
+                    <FaceThumb hw={m} className="table-thumb" />
                     <div><strong>{m.manufacturer}</strong> {m.model}{m.custom && <span className="pill small">eigene</span>}</div>
                   </div>
                 </td>

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { filterHardware } from '../domain/hardwareFilter'
 import type { Category, HardwareModel } from '../domain/types'
 import { CATEGORY_LABELS } from '../domain/types'
+import { FaceThumb } from './FaceThumb'
 import { Icon } from './Icon'
 import { DND_HW } from './RackElevation'
 
@@ -32,10 +33,10 @@ export function HardwarePalette({ all, onAdd }: { all: HardwareModel[]; onAdd: (
               e.dataTransfer.effectAllowed = 'copy'
             }}
           >
-            <span className={`cat-dot cat-${m.category}`} aria-hidden="true" />
+            <FaceThumb hw={m} />
             <div className="pl-text">
-              <strong>{m.manufacturer} {m.model}</strong>
-              <span>{m.type} · {m.heightU}U · {m.powerW} W{m.custom ? ' · eigene' : ''}</span>
+              <strong><span className={`cat-dot cat-${m.category}`} aria-hidden="true" /><span className="pl-name">{m.manufacturer} {m.model}</span></strong>
+              <span>{m.type} · {m.mountType === 'zeroU' ? '0U' : `${m.heightU}U`} · {m.powerW} W{m.custom ? ' · eigene' : ''}</span>
             </div>
             <button type="button" className="icon-btn" onClick={() => onAdd(m.id)} aria-label={`${m.model} hinzufügen`} title="Am ersten freien Platz einfügen">
               <Icon name="plus" />
