@@ -2,6 +2,7 @@ import { Suspense, lazy, useMemo, useState } from 'react'
 import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
+import { RoomControls } from '../components/RoomControls'
 import { computePower, computeStats, deviceName, usableDepthMm, validateRack } from '../domain/rackLogic'
 import type { BaseType, DoorType, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
@@ -10,6 +11,7 @@ import { navigate } from '../lib/router'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
+const RoomScene = lazy(() => import('../components/rack3d/RoomScene').then((m) => ({ default: m.RoomScene })))
 
 export function RackDesigner() {
   const rack = useActiveRack()
@@ -24,6 +26,8 @@ export function RackDesigner() {
   const setLabel = useRackStore((s) => s.setDeviceLabel)
   const renameRack = useRackStore((s) => s.renameRack)
   const { lookup, all } = useHardwareLookup()
+  const room = useRackStore((s) => s.room)
+  const setRoom = useRackStore((s) => s.setRoom)
 
   const [doorsOpen, setDoorsOpen] = useState(false)
   const [showWalls, setShowWalls] = useState(true)
@@ -173,12 +177,19 @@ export function RackDesigner() {
       {/* Mitte: 3D-Ansicht */}
       <div className="viewport">
         <div className="viewport-toolbar">
+          <div className="segmented" role="group" aria-label="Ansicht">
+            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Studio</button>
+            <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
+          </div>
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
           <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls}>Seitenwände {showWalls ? 'ausblenden' : 'einblenden'}</button>
         </div>
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
-          <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} />
+          {room.enabled
+            ? <RoomScene room={room} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} />
+            : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} />}
         </Suspense>
+        {room.enabled && <RoomControls />}
         <div className="viewport-stats" aria-live="polite">
           <span><b>{stats.usedU}</b>/{c.heightU} U belegt</span>
           <span className={`pw-${power.status}`}><b>{fmtInt(power.totalW)}</b> W von {fmtInt(power.capacityW)} W</span>

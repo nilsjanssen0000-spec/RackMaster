@@ -1,4 +1,7 @@
+import { useEffect, useState } from 'react'
+import { CommandPalette } from './components/CommandPalette'
 import { Sidebar } from './components/Sidebar'
+import { Topbar } from './components/Topbar'
 import { READONLY_REASON, isReadonly, useRackStore } from './store/useRackStore'
 import { NAV } from './lib/nav'
 import { useView } from './lib/router'
@@ -21,10 +24,20 @@ export default function App() {
   const view = useView()
   const readonly = useRackStore(isReadonly)
   const toast = useRackStore((s) => s.blockedAt !== null)
+  const [palette, setPalette] = useState(false)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v) }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   return (
     <div className="app">
       <Sidebar current={view} />
-      <main className={`workspace${readonly ? ' readonly' : ''}`}>
+      <div className="main-col">
+      <Topbar view={view} onSearch={() => setPalette(true)} />
+      <main key={view} className={`workspace view-enter${readonly ? ' readonly' : ''}`}>
         {readonly && <div className="readonly-banner no-print" role="status">Ansichtsmodus: Du bist als Betrachter angemeldet, Änderungen sind gesperrt.</div>}
         {toast && <div className="toast floating error no-print" role="alert">{READONLY_REASON}</div>}
         {view === 'dashboard' && <Dashboard />}
@@ -42,6 +55,8 @@ export default function App() {
         {view === 'settings' && <Settings />}
         {!NAV.find((n) => n.id === view)?.ready && <Placeholder view={view} />}
       </main>
+      </div>
+      {palette && <CommandPalette onClose={() => setPalette(false)} />}
     </div>
   )
 }

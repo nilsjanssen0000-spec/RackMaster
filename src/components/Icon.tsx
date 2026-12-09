@@ -19,6 +19,7 @@ const PATHS: Record<string, string> = {
   down: 'M12 5v14M19 12l-7 7-7-7',
   copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
   edit: 'M4 20h4L19 9l-4-4L4 16zM14 6l4 4',
+  search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM21 21l-5-5',
   warn: 'M12 3 2 21h20zM12 10v5M12 18h.01',
 }
 

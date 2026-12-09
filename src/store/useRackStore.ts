@@ -33,7 +33,7 @@ export interface AppUser {
 }
 
 /** Aktionen, die auch im Ansichtsmodus erlaubt sind */
-const ALWAYS_ALLOWED = new Set(['setActiveRack', 'selectDevice', 'saveUser', 'deleteUser', 'setCurrentUser', 'setCompanyName'])
+const ALWAYS_ALLOWED = new Set(['setActiveRack', 'selectDevice', 'saveUser', 'deleteUser', 'setCurrentUser', 'setCompanyName', 'setRoom', 'resetRoom'])
 export const READONLY_REASON = 'Ansichtsmodus: Als Betrachter sind Änderungen gesperrt.'
 
 export function currentUser(s: Pick<RackState, 'users' | 'currentUserId'>): AppUser | undefined {
@@ -56,6 +56,10 @@ interface RackState {
   companyName: string
   /** Zeitpunkt der letzten gesperrten Änderung im Ansichtsmodus (nicht persistiert) */
   blockedAt: number | null
+  /** Raumansicht im Rack Designer (Foto als Umgebung) */
+  room: RoomSettings
+  setRoom: (patch: Partial<RoomSettings>) => void
+  resetRoom: () => void
 
   saveUser: (user: AppUser) => Result
   deleteUser: (id: string) => Result
@@ -251,6 +255,37 @@ export function demoRack(): Rack {
   return rack
 }
 
+/**
+ * Raumansicht: ein Foto als Hintergrund, der Schrank wird perspektivisch hineingesetzt.
+ * x/y: Fußpunkt des Schranks im Bild (0..1), sizePerM: Bildhöhe-Anteil je Meter an dieser Stelle,
+ * rotationDeg: Drehung um die Hochachse (0 = Front zur Kamera).
+ */
+export interface RoomSettings {
+  enabled: boolean
+  /** eigenes Foto als Data-URL; null = mitgelieferter Beispielraum */
+  imageUrl: string | null
+  /** Seitenverhältnis (Breite/Höhe) des eigenen Fotos */
+  imageAspect: number
+  x: number
+  y: number
+  sizePerM: number
+  rotationDeg: number
+}
+
+export const DEFAULT_ROOM_IMAGE = `${import.meta.env.BASE_URL}room-wohnzimmer.jpg`
+export const DEFAULT_ROOM_ASPECT = 1206 / 678
+
+/** Voreinstellung für den Beispielraum: Schrank an der Stelle des Fernsehers, Front parallel zur Wand */
+export const DEFAULT_ROOM: RoomSettings = {
+  enabled: false,
+  imageUrl: null,
+  imageAspect: DEFAULT_ROOM_ASPECT,
+  x: 0.275,
+  y: 0.705,
+  sizePerM: 0.2,
+  rotationDeg: 52,
+}
+
 const touch = (r: Rack): Rack => ({ ...r, updatedAt: now() })
 
 export const useRackStore = create<RackState>()(
@@ -271,6 +306,9 @@ export const useRackStore = create<RackState>()(
         currentUserId: admin.id,
         companyName: '',
         blockedAt: null,
+        room: { ...DEFAULT_ROOM },
+        setRoom: (patch) => set((s) => ({ room: { ...s.room, ...patch } })),
+        resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, imageUrl: s.room.imageUrl, imageAspect: s.room.imageAspect, ...(s.room.imageUrl ? { x: 0.5, y: 0.8, sizePerM: 0.28, rotationDeg: 20 } : {}) } })),
 
         saveUser: (user) => {
           const s = get()
@@ -593,7 +631,7 @@ export const useRackStore = create<RackState>()(
       name: 'rackmaster-v1',
       version: 1,
       storage: createJSONStorage(storageOrMemory),
-      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName }),
+      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName, room: s.room }),
     },
   ),
 )
