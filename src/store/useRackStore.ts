@@ -101,6 +101,24 @@ interface RackState {
   deleteCustomHardware: (id: string) => Result
 }
 
+/** localStorage, wenn vorhanden; sonst (z. B. Tests unter neueren Node-Versionen) ein flüchtiger Speicher */
+function storageOrMemory(): Storage {
+  try {
+    if (typeof localStorage !== 'undefined' && localStorage && typeof localStorage.setItem === 'function') return localStorage
+  } catch {
+    // Zugriff verweigert, z. B. in privaten Fenstern mancher Browser
+  }
+  const m = new Map<string, string>()
+  return {
+    get length() { return m.size },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => { m.delete(k) },
+    setItem: (k, v) => { m.set(k, String(v)) },
+  }
+}
+
 const newId = () => crypto.randomUUID()
 const now = () => new Date().toISOString()
 
@@ -574,7 +592,7 @@ export const useRackStore = create<RackState>()(
     {
       name: 'rackmaster-v1',
       version: 1,
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(storageOrMemory),
       partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName }),
     },
   ),
