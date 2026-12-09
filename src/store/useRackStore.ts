@@ -255,36 +255,14 @@ export function demoRack(): Rack {
   return rack
 }
 
-/**
- * Raumansicht: ein Foto als Hintergrund, der Schrank wird perspektivisch hineingesetzt.
- * x/y: Fußpunkt des Schranks im Bild (0..1), sizePerM: Bildhöhe-Anteil je Meter an dieser Stelle,
- * rotationDeg: Drehung um die Hochachse (0 = Front zur Kamera).
- */
+/** Raumansicht im Rack Designer: modellierter Wohnraum, Schrank an der Wand */
 export interface RoomSettings {
   enabled: boolean
-  /** eigenes Foto als Data-URL; null = mitgelieferter Beispielraum */
-  imageUrl: string | null
-  /** Seitenverhältnis (Breite/Höhe) des eigenen Fotos */
-  imageAspect: number
-  x: number
-  y: number
-  sizePerM: number
-  rotationDeg: number
+  /** seitliche Verschiebung des Schranks entlang der Wand in Metern */
+  wallOffset: number
 }
 
-export const DEFAULT_ROOM_IMAGE = `${import.meta.env.BASE_URL}room-wohnzimmer.jpg`
-export const DEFAULT_ROOM_ASPECT = 1206 / 678
-
-/** Voreinstellung für den Beispielraum: Schrank an der Stelle des Fernsehers, Front parallel zur Wand */
-export const DEFAULT_ROOM: RoomSettings = {
-  enabled: false,
-  imageUrl: null,
-  imageAspect: DEFAULT_ROOM_ASPECT,
-  x: 0.275,
-  y: 0.705,
-  sizePerM: 0.2,
-  rotationDeg: 52,
-}
+export const DEFAULT_ROOM: RoomSettings = { enabled: false, wallOffset: 0 }
 
 const touch = (r: Rack): Rack => ({ ...r, updatedAt: now() })
 
@@ -307,8 +285,8 @@ export const useRackStore = create<RackState>()(
         companyName: '',
         blockedAt: null,
         room: { ...DEFAULT_ROOM },
-        setRoom: (patch) => set((s) => ({ room: { ...s.room, ...patch } })),
-        resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, imageUrl: s.room.imageUrl, imageAspect: s.room.imageAspect, ...(s.room.imageUrl ? { x: 0.5, y: 0.8, sizePerM: 0.28, rotationDeg: 20 } : {}) } })),
+        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, ...patch } })),
+        resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled } })),
 
         saveUser: (user) => {
           const s = get()
