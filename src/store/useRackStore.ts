@@ -4,7 +4,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
-import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
+import { canPlace, findFreeSlot, makeLookup, mountFits, occupiesUnits } from '../domain/rackLogic'
 import type { Cable, ChangeEntry, CircuitInfo, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
@@ -33,7 +33,7 @@ export interface AppUser {
 }
 
 /** Aktionen, die auch im Ansichtsmodus erlaubt sind */
-const ALWAYS_ALLOWED = new Set(['setActiveRack', 'selectDevice', 'saveUser', 'deleteUser', 'setCurrentUser', 'setCompanyName', 'setRoom', 'resetRoom'])
+const ALWAYS_ALLOWED = new Set(['setActiveRack', 'selectDevice', 'saveUser', 'deleteUser', 'setCurrentUser', 'setCompanyName', 'setRoom', 'resetRoom', 'setDeviceExtended'])
 export const READONLY_REASON = 'Ansichtsmodus: Als Betrachter sind Änderungen gesperrt.'
 
 export function currentUser(s: Pick<RackState, 'users' | 'currentUserId'>): AppUser | undefined {
@@ -82,6 +82,8 @@ interface RackState {
   moveDevice: (rackId: string, deviceId: string, positionU: number) => Result
   removeDevice: (rackId: string, deviceId: string) => void
   setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
+  /** Ausziehbaren Fachboden/Schublade heraus- oder hineinschieben (nur Darstellung) */
+  setDeviceExtended: (rackId: string, deviceId: string, extended: boolean) => void
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
   setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
   saveCable: (rackId: string, cable: Cable) => Result
@@ -390,6 +392,7 @@ export const useRackStore = create<RackState>()(
           const lookup = lookupFor(s)
           const hw = lookup(hardwareId)
           if (!rack || !hw) return { ok: false, reason: 'Schrank oder Komponente nicht gefunden.' }
+          if (!mountFits(rack.config, hw)) return canPlace(rack, hw, 1, lookup)
           const pos = positionU ?? findFreeSlot(rack, hw, lookup)
           if (pos === null) return { ok: false, reason: `Kein zusammenhängender Platz für ${hw.heightU}U frei.` }
           const check: PlaceCheck = canPlace(rack, hw, pos, lookup)
@@ -429,6 +432,13 @@ export const useRackStore = create<RackState>()(
           updateRack(rackId, (r) => ({
             ...r,
             devices: r.devices.map((d) => (d.id === deviceId ? { ...d, label: label.trim() || undefined } : d)),
+          })),
+
+        setDeviceExtended: (rackId, deviceId, extended) =>
+          set((s) => ({
+            racks: s.racks.map((r) =>
+              r.id !== rackId ? r : { ...r, devices: r.devices.map((d) => (d.id === deviceId ? { ...d, extended: extended || undefined } : d)) },
+            ),
           })),
 
         updateInventory: (rackId, deviceId, patch) =>

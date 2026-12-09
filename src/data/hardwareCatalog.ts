@@ -1,4 +1,5 @@
 import type { HardwareModel } from '../domain/types'
+import { VENDOR_CATALOG } from './vendorCatalog'
 
 /**
  * Beispielkatalog. Die technischen Werte sind gerundete Planungs-Richtwerte
@@ -130,4 +131,6 @@ export const HARDWARE_CATALOG: HardwareModel[] = [
   seed('kvm-console-19-16', { manufacturer: 'Generisch', model: 'KVM-Konsole 19" 16-Port', category: 'security', type: 'KVM-Konsole', heightU: 1, depthMm: 650, weightKg: 16, powerW: 35, networkPorts: 1, connectors: '16× KVM, RJ45, USB', mountType: 'rails', priceEur: 1600 }),
   // Zubehör
   seed('blank-1u-toolless', { manufacturer: 'Generisch', model: 'Blindblende 1U werkzeuglos', category: 'accessory', type: 'Blende', heightU: 1, depthMm: 20, weightKg: 0.3, powerW: 0, networkPorts: 0, mountType: 'ears', priceEur: 6 }),
+  // Herstellerkatalog (GeeekPi/DeskPi, Tecmojo, INFITRONIC, rackmount.it, Schroff, the t.amp …)
+  ...VENDOR_CATALOG,
 ]

@@ -3,16 +3,18 @@
  * Alle Maße in Millimetern, Leistung in Watt, Gewicht in Kilogramm.
  */
 
-export const RACK_HEIGHTS_U = [6, 9, 12, 18, 24, 27, 36, 42, 45, 47] as const
+export const RACK_HEIGHTS_U = [4, 6, 8, 9, 12, 16, 18, 24, 27, 32, 36, 42, 45, 47] as const
 export type RackHeightU = (typeof RACK_HEIGHTS_U)[number]
 
-export const RACK_WIDTHS_MM = [600, 800] as const
+export const RACK_WIDTHS_MM = [280, 310, 550, 600, 800] as const
 export type RackWidthMm = (typeof RACK_WIDTHS_MM)[number]
 
-export const RACK_DEPTHS_MM = [600, 800, 1000, 1200] as const
+export const RACK_DEPTHS_MM = [200, 260, 330, 350, 450, 600, 800, 1000, 1200] as const
 export type RackDepthMm = (typeof RACK_DEPTHS_MM)[number]
 
 export type Mounting = 'floor' | 'wall'
+/** Einbaubreite: 19 Zoll (Standard) oder 10 Zoll (Mini-Racks wie DeskPi/GeeekPi) */
+export type MountInch = 19 | 10
 export type DoorType = 'glass' | 'perforated' | 'none'
 export type BaseType = 'feet' | 'castors' | 'plinth'
 
@@ -95,6 +97,8 @@ export interface RackConfig {
   baseHeightMm: number
   /** Maximale Traglast in kg */
   maxLoadKg: number
+  /** Einbaubreite; fehlt der Wert, gilt 19 Zoll */
+  mountInch?: MountInch
 }
 
 export type Category =
@@ -105,6 +109,7 @@ export type Category =
   | 'storage'
   | 'cooling'
   | 'security'
+  | 'audio'
   | 'accessory'
 
 export type MountType = 'rails' | 'ears' | 'shelf' | 'zeroU'
@@ -139,6 +144,12 @@ export interface HardwareModel {
   custom?: boolean
   /** Angaben für die Frontansicht im 3D-Modell (optional, sonst aus Typ und Anschlüssen abgeleitet) */
   face?: FaceSpec
+  /** Einbaubreite; fehlt der Wert, gilt 19 Zoll */
+  mountInch?: MountInch
+  /** Auszug: ausziehbarer Fachboden oder Schublade */
+  extendable?: 'shelf' | 'drawer'
+  /** true, wenn technische Werte geschätzt sind (keine Herstellerangabe gefunden) */
+  estimated?: boolean
 }
 
 /** Details der Frontblende für die 3D-Darstellung */
@@ -151,6 +162,8 @@ export interface FaceSpec {
   sfp?: number
   /** Display vorn (USV, PDU, Firewall) */
   display?: boolean
+  /** Einbausatz: Anzahl sichtbarer Gerätefenster und Farbe der eingebauten Geräte */
+  kit?: { slots: number; color: string }
 }
 
 export type InventoryStatus = 'planned' | 'ordered' | 'installed' | 'defective' | 'retired'
@@ -241,6 +254,8 @@ export interface PlacedDevice {
   network?: NetworkInfo
   /** Für PDU/USV: an welcher Einspeisung (0 = A, 1 = B, …) sie hängt */
   powerFeed?: number
+  /** Ausziehbarer Fachboden/Schublade ist herausgezogen (nur Darstellung) */
+  extended?: boolean
 }
 
 /** Eintrag im Änderungsprotokoll eines Schranks */
@@ -304,6 +319,7 @@ export const CATEGORY_LABELS: Record<Category, string> = {
   storage: 'Speicher',
   cooling: 'Kühlung',
   security: 'Sicherheit',
+  audio: 'Audio & Medientechnik',
   accessory: 'Zubehör',
 }
 

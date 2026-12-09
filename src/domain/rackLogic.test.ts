@@ -4,6 +4,7 @@ import {
   canPlace,
   computePower,
   computeStats,
+  extendKind,
   findFreeSlot,
   makeLookup,
   occupancy,
@@ -139,5 +140,27 @@ describe('Validierung', () => {
   it('meldet gelöschte Komponenten', () => {
     const r = rack([{ id: 'x', hardwareId: 'gibtsnicht', positionU: 1 }])
     expect(validateRack(r, lookup)[0].level).toBe('error')
+  })
+})
+
+describe('10-Zoll und Auszüge', () => {
+  const ten = hw('t1', 1, 10, { mountInch: 10, widthMm: 254 })
+  const lk = makeLookup([...models, ten])
+  const rack10 = (): Rack => ({ ...rack(), config: { ...DEFAULT_RACK_CONFIG, heightU: 8, widthMm: 280, depthMm: 200, mountInch: 10 } })
+  it('lehnt Geräte mit falscher Einbaubreite ab', () => {
+    expect(canPlace(rack(), ten, 1, lk).ok).toBe(false)
+    expect(canPlace(rack10(), models[0], 1, lk).ok).toBe(false)
+    expect(canPlace(rack10(), ten, 1, lk).ok).toBe(true)
+    expect(findFreeSlot(rack10(), ten, lk)).toBe(1)
+  })
+  it('meldet falsche Einbaubreite als Fehler', () => {
+    const r = { ...rack10(), devices: [{ id: 'a', hardwareId: 's1', positionU: 1 }] }
+    expect(validateRack(r, lk).some((w) => w.level === 'error' && w.message.includes('19"'))).toBe(true)
+  })
+  it('erkennt ausziehbare Fachböden und Schubladen', () => {
+    expect(extendKind(hw('x', 2, 0, { model: 'Fachboden 2U, ausziehbar' }))).toBe('shelf')
+    expect(extendKind(hw('y', 2, 0, { type: 'Schublade' }))).toBe('drawer')
+    expect(extendKind(hw('z', 1, 0, { extendable: 'shelf' }))).toBe('shelf')
+    expect(extendKind(models[0])).toBeNull()
   })
 })

@@ -28,7 +28,7 @@ const SECTIONS: { id: SectionId; label: string }[] = [
 
 const CATEGORY_COLORS: Record<Category, string> = {
   server: '#4f7cff', network: '#34c37a', patch: '#9aa4b2', power: '#f0b43c',
-  storage: '#8a5cff', cooling: '#3cc8e0', security: '#ff8c1a', accessory: '#c4cad4',
+  storage: '#8a5cff', cooling: '#3cc8e0', security: '#ff8c1a', audio: '#e05fa8', accessory: '#c4cad4',
 }
 
 const today = () => new Date().toISOString().slice(0, 10)

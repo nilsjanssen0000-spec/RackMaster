@@ -14,6 +14,24 @@ export function makeLookup(models: HardwareModel[]): HardwareLookup {
   return (id) => map.get(id)
 }
 
+/** Einbaubreite in Zoll (Standard 19) */
+export const rackInch = (c: RackConfig) => c.mountInch ?? 19
+export const hwInch = (hw: HardwareModel) => hw.mountInch ?? 19
+
+/** Passt die Einbaubreite des Geräts zum Schrank? 0U-Geräte (seitlich) passen immer. */
+export function mountFits(c: RackConfig, hw: HardwareModel): boolean {
+  return !occupiesUnits(hw) || hwInch(hw) === rackInch(c)
+}
+
+/** Art des Auszugs: aus `extendable`, sonst aus Modell/Typ ("ausziehbar", "Schublade") abgeleitet */
+export function extendKind(hw: HardwareModel): 'shelf' | 'drawer' | null {
+  if (hw.extendable) return hw.extendable
+  const t = `${hw.model} ${hw.type}`
+  if (/schublade|drawer/i.test(t)) return 'drawer'
+  if (/auszieh|teleskop/i.test(t)) return 'shelf'
+  return null
+}
+
 export function occupiesUnits(hw: HardwareModel): boolean {
   return hw.mountType !== 'zeroU' && hw.heightU > 0
 }
@@ -54,6 +72,9 @@ export function canPlace(
   ignoreDeviceId?: string,
 ): PlaceCheck {
   if (!occupiesUnits(hw)) return { ok: true }
+  if (!mountFits(rack.config, hw)) {
+    return { ok: false, reason: `${hw.model} ist ein ${hwInch(hw)}"-Gerät und passt nicht in einen ${rackInch(rack.config)}"-Schrank.` }
+  }
   if (!Number.isInteger(positionU) || positionU < 1) {
     return { ok: false, reason: 'Ungültige Höheneinheit.' }
   }
@@ -203,7 +224,9 @@ export function validateRack(rack: Rack, lookup: HardwareLookup): RackWarning[] 
     if (hw.depthMm > maxDepth) {
       out.push({ level: 'warn', message: `${name} ist ${hw.depthMm} mm tief, nutzbar sind ${maxDepth} mm. Die hintere Tür schließt evtl. nicht.`, deviceId: d.id })
     }
-    if (hw.widthMm > c.widthMm - 100) {
+    if (!mountFits(c, hw)) {
+      out.push({ level: 'error', message: `${name} ist ein ${hwInch(hw)}"-Gerät, der Schrank hat ${rackInch(c)}"-Schienen.`, deviceId: d.id })
+    } else if (hw.widthMm > c.widthMm - (rackInch(c) === 10 ? 20 : 100)) {
       out.push({ level: 'warn', message: `${name} ist mit ${hw.widthMm} mm zu breit für den Schrank.`, deviceId: d.id })
     }
   }

@@ -21,7 +21,7 @@ export function RackLibrary() {
               </div>
             </header>
             <dl className="facts">
-              <div><dt>Höhe</dt><dd>{t.config.heightU}U</dd></div>
+              <div><dt>Höhe</dt><dd>{t.config.heightU}U · {(t.config.mountInch ?? 19)}"</dd></div>
               <div><dt>Maße</dt><dd>{t.config.widthMm}×{t.config.depthMm} mm</dd></div>
               <div><dt>Montage</dt><dd>{t.config.mounting === 'wall' ? 'Wand' : 'Freistehend'}</dd></div>
               <div><dt>Tür vorn</dt><dd>{DOOR_LABELS[t.config.frontDoor]}</dd></div>

@@ -3,8 +3,8 @@ import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
 import { RoomControls } from '../components/RoomControls'
-import { computePower, computeStats, deviceName, usableDepthMm, validateRack } from '../domain/rackLogic'
-import type { BaseType, DoorType, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
+import { computePower, computeStats, deviceName, extendKind, usableDepthMm, validateRack } from '../domain/rackLogic'
+import type { BaseType, DoorType, MountInch, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
 import { fmt1, fmtInt } from '../lib/format'
 import { navigate } from '../lib/router'
@@ -24,6 +24,11 @@ export function RackDesigner() {
   const moveDevice = useRackStore((s) => s.moveDevice)
   const removeDevice = useRackStore((s) => s.removeDevice)
   const setLabel = useRackStore((s) => s.setDeviceLabel)
+  const setExtended = useRackStore((s) => s.setDeviceExtended)
+  const toggleExtend = (id: string) => {
+    const d = rack?.devices.find((x) => x.id === id)
+    if (rack && d) setExtended(rack.id, id, !d.extended)
+  }
   const renameRack = useRackStore((s) => s.renameRack)
   const { lookup, all } = useHardwareLookup()
   const room = useRackStore((s) => s.room)
@@ -67,7 +72,7 @@ export function RackDesigner() {
           <button type="button" role="tab" aria-selected={tab === 'add'} className={tab === 'add' ? 'active' : ''} onClick={() => setTab('add')}>Hardware</button>
         </div>
         {tab === 'add' ? (
-          <HardwarePalette all={all} onAdd={(id) => report(addDevice(rack.id, id))} />
+          <HardwarePalette all={all} mountInch={c.mountInch ?? 19} onAdd={(id) => report(addDevice(rack.id, id))} />
         ) : (
         <>
         <label className="field">
@@ -119,7 +124,17 @@ export function RackDesigner() {
             </select>
           </label>
         </div>
-        <p className="hint">Montagebreite: 19 Zoll (482,6 mm). Nutzbare Gerätetiefe: {fmtInt(usableDepthMm(c))} mm.</p>
+        <label className="field">
+          <span>Einbaubreite</span>
+          <select value={c.mountInch ?? 19} onChange={(e) => {
+            const inch = Number(e.target.value) as MountInch
+            updateConfig(rack.id, inch === 10 && c.widthMm > 400 ? { mountInch: inch, widthMm: 280 } : inch === 19 && c.widthMm < 500 ? { mountInch: inch, widthMm: 600 } : { mountInch: inch })
+          }}>
+            <option value={19}>19 Zoll (Standard)</option>
+            <option value={10}>10 Zoll (Mini-Rack)</option>
+          </select>
+        </label>
+        <p className="hint">Montagebreite: {(c.mountInch ?? 19) === 10 ? '10 Zoll (254 mm)' : '19 Zoll (482,6 mm)'}. Nutzbare Gerätetiefe: {fmtInt(usableDepthMm(c))} mm.</p>
 
         <h3>Türen und Wände</h3>
         <div className="field-grid">
@@ -186,8 +201,8 @@ export function RackDesigner() {
         </div>
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
-            ? <RoomScene room={room} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} />
-            : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} />}
+            ? <RoomScene room={room} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
+            : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
         {room.enabled && <RoomControls />}
         <div className="viewport-stats" aria-live="polite">
@@ -227,6 +242,12 @@ export function RackDesigner() {
               <button type="button" className="icon-btn" title="Eine HE nach unten" aria-label="Eine Höheneinheit nach unten" onClick={() => report(moveDevice(rack.id, selected.id, selected.positionU - 1))}><Icon name="down" /></button>
               <button type="button" className="btn danger" onClick={() => removeDevice(rack.id, selected.id)}><Icon name="trash" /> Entfernen</button>
             </div>
+            {selectedHw && extendKind(selectedHw) && (
+              <button type="button" className={`btn extend-btn${selected.extended ? ' on' : ''}`} aria-pressed={!!selected.extended} onClick={() => setExtended(rack.id, selected.id, !selected.extended)}>
+                {selected.extended ? 'Einschieben' : extendKind(selectedHw) === 'drawer' ? 'Schublade ausziehen' : 'Fachboden ausziehen'}
+              </button>
+            )}
+            {selectedHw?.estimated && <p className="hint">Technische Werte geschätzt (Planungs-Richtwerte).</p>}
           </div>
         )}
 

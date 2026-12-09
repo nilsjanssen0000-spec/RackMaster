@@ -3,9 +3,9 @@ import { HARDWARE_CATALOG } from './hardwareCatalog'
 import { baysFor, sfpCount } from '../components/rack3d/faceDesign'
 
 describe('Hardware-Katalog', () => {
-  it('hat 96 Geräte mit eindeutigen IDs', () => {
-    expect(HARDWARE_CATALOG).toHaveLength(96)
-    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(96)
+  it('hat 190 Geräte mit eindeutigen IDs', () => {
+    expect(HARDWARE_CATALOG).toHaveLength(190)
+    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(190)
   })
   it('hat plausible Werte', () => {
     for (const h of HARDWARE_CATALOG) {
@@ -13,7 +13,13 @@ describe('Hardware-Katalog', () => {
       expect(h.powerW).toBeGreaterThanOrEqual(0)
       if (h.mountType === 'zeroU') expect(h.heightU).toBe(0)
       else expect(h.heightU).toBeGreaterThan(0)
+      expect(Number.isInteger(h.heightU)).toBe(true)
+      if (h.mountInch === 10) expect(h.widthMm).toBeLessThanOrEqual(254)
     }
+  })
+  it('enthält die neuen Hersteller', () => {
+    const makers = new Set(HARDWARE_CATALOG.map((h) => h.manufacturer))
+    for (const m of ['GeeekPi', 'DeskPi', 'Tecmojo', 'INFITRONIC', 'rackmount.it', 'nVent Schroff', 'the t.amp', 'Fun Generation', 'the t.racks']) expect(makers.has(m)).toBe(true)
   })
 })
 

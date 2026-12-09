@@ -61,7 +61,12 @@ export function baysFor(hw: HardwareModel): { count: number; format: 'sff' | 'lf
   return { count: 0, format: 'sff' }
 }
 
+/** Breite der Frontblende in px: 19" = 1024 px, 10" (254 mm) im selben Maßstab */
+export const faceWidthPx = (hw: HardwareModel) => (hw.mountInch === 10 ? Math.round(254 * PX_PER_MM) : FACE_W)
+
 export function drawFace(hw: HardwareModel): FaceCanvases {
+  // bewusst verdeckt: alle Zeichenfunktionen nutzen die Gerätebreite
+  const FACE_W = faceWidthPx(hw)
   const hU = Math.max(1, hw.heightU)
   const H = FACE_PX_PER_U * hU
   const color = document.createElement('canvas')
@@ -295,6 +300,29 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
   // Kante oben/unten
   rect(ear, 0, FACE_W - 2 * ear, 2, shade(base, 0.12))
   rect(ear, H - 2, FACE_W - 2 * ear, 2, shade(base, -0.18))
+
+  // Einbausatz (rackmount.it, DeskPi): Frontplatte mit Fenstern, darin die Desktop-Geräte
+  if (hw.face?.kit) {
+    const { slots, color: dev } = hw.face.kit
+    const n = Math.max(1, slots)
+    const gap = 16
+    const span = right - left - 40
+    const w = Math.min(mm(190), (span - gap * (n - 1)) / n)
+    const total = n * w + (n - 1) * gap
+    const x0 = left + 20 + (span - total) / 2
+    branding(left + 4, 20, 90, 10)
+    for (let i = 0; i < n; i++) {
+      const x = x0 + i * (w + gap)
+      rect(x - 3, 7, w + 6, H - 14, '#07080a', 5)
+      const g2 = c.createLinearGradient(0, 10, 0, H - 10)
+      g2.addColorStop(0, shade(dev, 0.06)); g2.addColorStop(1, shade(dev, -0.08))
+      c.fillStyle = g2; c.beginPath(); c.roundRect(x, 10, w, H - 20, 4); c.fill()
+      const devLight = isLight(dev)
+      for (let k = 0; k < 4; k++) led(x + 14 + k * 12, H - 20, 2, k === 3 ? '#3a8ee6' : '#39d353', k !== 2)
+      rect(x + w - 30, H / 2 - 4, 18, 8, devLight ? '#b9bdc3' : '#0d0f12', 2)
+    }
+    return { color, glow }
+  }
 
   switch (hw.category) {
     case 'server': {
@@ -612,11 +640,78 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
       }
       break
     }
+    case 'audio': {
+      if (/licht|light|leuchte/i.test(model + type)) {
+        // Rack-Leuchte: LED-Leiste mit Diffusor, Schalter und Drehregler
+        rect(left + 60, H * 0.3, right - left - 160, H * 0.4, '#0b0d10', 4)
+        rect(left + 64, H * 0.34, right - left - 168, H * 0.32, '#f4efe2', 3)
+        glowRect(left + 64, H * 0.34, right - left - 168, H * 0.32, /rgb/i.test(model) ? '#b48cff' : '#fff3d6')
+        branding(left + 4, 22, 54, 11)
+        circle(right - 70, H / 2, 11, '#16181c'); circle(right - 70, H / 2, 7, '#3a3f47')
+        rect(right - 40, H / 2 - 8, 22, 16, '#16181c', 3)
+        led(right - 29, H / 2 - 13, 2, '#39d353')
+        break
+      }
+      if (/analy|rta|spektrum/i.test(model + type)) {
+        // Analyzer: Display mit Spektrumbalken, Mikrofonbuchse, Tasten
+        branding(left + 6, 22, 160, 14)
+        const dx = left + 200
+        const dw = Math.min(right - dx - 120, 420)
+        rect(dx, 10, dw, H - 20, '#06080a', 4)
+        const bars = 31
+        for (let i = 0; i < bars; i++) {
+          const bh = (H - 30) * (0.25 + 0.7 * Math.abs(Math.sin(i * 0.55) * Math.cos(i * 0.17)))
+          const col = i % 3 === 0 ? '#ffb020' : '#2fd36b'
+          rect(dx + 6 + i * ((dw - 12) / bars), H - 14 - bh, (dw - 12) / bars - 2, bh, col)
+          glowRect(dx + 6 + i * ((dw - 12) / bars), H - 14 - bh, (dw - 12) / bars - 2, bh, col)
+        }
+        circle(right - 90, H / 2, 13, '#0b0d10'); circle(right - 90, H / 2, 8, '#2b2f36')
+        for (let i = 0; i < 3; i++) rect(right - 60 + i * 18, H / 2 - 7, 14, 14, '#2b2f36', 2)
+        break
+      }
+      // Endstufe/Verstärker: Griffe, Lüftungsgitter, Pegel-LEDs je Kanal, Netzschalter
+      const ch = /quadro|tsa 4|e4-|d4-|4-\d/i.test(model) ? 4 : 2
+      if (hU >= 2) {
+        for (const hx of [left + 4, right - 24]) {
+          rect(hx, 8, 20, H - 16, shade(base, 0.18), 6)
+          rect(hx + 5, 14, 10, H - 28, shade(base, -0.25), 4)
+        }
+      }
+      const vx0 = left + (hU >= 2 ? 34 : 6)
+      vents(vx0, 8, Math.min(260, (right - left) * 0.32), H - 16, 'hex')
+      branding(vx0 + Math.min(260, (right - left) * 0.32) + 16, H / 2 - 8, 200, hU >= 2 ? 22 : 14)
+      const kx0 = right - (hU >= 2 ? 34 : 6) - ch * 64
+      for (let k = 0; k < ch; k++) {
+        const kx = kx0 + k * 64 + 32
+        circle(kx, H * 0.45, Math.min(18, H * 0.2), '#0f1114')
+        circle(kx, H * 0.45, Math.min(13, H * 0.15), '#3a3f47')
+        rect(kx - 1.5, H * 0.45 - Math.min(13, H * 0.15), 3, 8, '#e8eaed')
+        for (let l = 0; l < 4; l++) led(kx - 18 + l * 12, H * 0.82, 2.2, l === 3 ? '#ff3b3b' : l === 2 ? '#ffb020' : '#39d353', l < 2)
+      }
+      rect(kx0 - 60, H / 2 - 14, 34, 28, '#16181c', 4)
+      rect(kx0 - 56, H / 2 - 10, 26, 20, '#d8262c', 3)
+      led(kx0 - 43, H / 2 - 20, 2.4, '#39d353')
+      break
+    }
     case 'accessory': {
       if (type.includes('fachboden')) {
         rect(left, H * 0.72, right - left, H * 0.22, shade(base, -0.2), 2)
         if (/belüftet|vent/i.test(hw.model)) vents(left + 20, H * 0.74, right - left - 40, H * 0.18, 'slots')
         if (/auszieh/i.test(hw.model)) rect(FACE_W / 2 - 60, H * 0.78, 120, 10, '#8c939d', 5)
+      } else if (type.includes('schublade')) {
+        // Schubladenfront mit Griffleiste und ggf. Schloss
+        rect(left + 6, 6, right - left - 12, H - 12, shade(base, 0.05), 4)
+        rect(FACE_W / 2 - 80, H * 0.42, 160, Math.max(10, H * 0.16), '#0d0f12', 6)
+        rect(FACE_W / 2 - 74, H * 0.42 + 3, 148, Math.max(4, H * 0.16 - 6), '#8c939d', 4)
+        if (/schloss|abschließ/i.test(hw.model + hw.connectors)) { circle(right - 40, H / 2, 9, '#c9cdd3'); rect(right - 41.5, H / 2 - 5, 3, 10, '#4a4f57') }
+      } else if (type.includes('baugruppen')) {
+        // Baugruppenträger: senkrechte Steckplätze (TE-Raster)
+        const n = 21
+        const step = (right - left - 20) / n
+        for (let i = 0; i < n; i++) {
+          rect(left + 10 + i * step + 1, 8, step - 2, H - 16, i % 4 === 0 ? '#2b2f36' : shade(base, -0.15), 2)
+          if (i % 4 === 0) led(left + 10 + i * step + step / 2, 18, 2, '#39d353')
+        }
       } else if (type.includes('schiene')) {
         rect(left, H * 0.4, 90, H * 0.2, '#8c939d', 2)
         rect(right - 90, H * 0.4, 90, H * 0.2, '#8c939d', 2)

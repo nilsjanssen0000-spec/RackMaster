@@ -4,10 +4,11 @@ import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { HardwareLookup } from '../../domain/rackLogic'
-import { FRAME_BOTTOM_MM, occupiesUnits } from '../../domain/rackLogic'
+import { extendKind, FRAME_BOTTOM_MM, occupiesUnits } from '../../domain/rackLogic'
 import type { DoorType, HardwareModel, PlacedDevice, Rack } from '../../domain/types'
 import { U_MM } from '../../domain/types'
-import { mm, rackDimensions } from './geometry'
+import type { MountGeo } from './geometry'
+import { mm, mountGeo, rackDimensions } from './geometry'
 import { Cables3D } from './Cables3D'
 import { ImportedModel } from './ImportedModel'
 import { faceGlowTexture, faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
@@ -16,12 +17,9 @@ import { faceGlowTexture, faceTexture, perforationTexture, railTexture, uLabelTe
 const FRAME_COLOR = '#2a2d33'
 const POST = 0.04
 const PANEL = 0.012
-/** Halber Abstand der 19"-Lochreihen (465,1 mm) */
-const RAIL_X = mm(465.1 / 2)
 const RAIL_W = 0.018
 const RAIL_D = 0.04
-const FACE_W = mm(482.6)
-const BODY_W = mm(440)
+
 
 export interface RackModelProps {
   rack: Rack
@@ -36,6 +34,8 @@ export interface RackModelProps {
   /** Kabelverbindungen anzeigen; optional ein hervorgehobenes Kabel */
   showCables?: boolean
   highlightCableId?: string | null
+  /** Doppelklick auf einen ausziehbaren Fachboden / eine Schublade */
+  onToggleExtend?: (id: string) => void
 }
 
 
@@ -107,7 +107,7 @@ function Door({ type, width, height, hingeX, z, open, rear }: {
   )
 }
 
-function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSelect, heatColor }: {
+function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSelect, heatColor, geo, onToggleExtend }: {
   device: PlacedDevice
   hw: HardwareModel
   rack: Rack
@@ -117,13 +117,31 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   hasError: boolean
   onSelect: (id: string) => void
   heatColor?: string
+  geo: MountGeo
+  onToggleExtend?: (id: string) => void
 }) {
   const tex = useMemo(() => faceTexture(hw), [hw])
   const glowTex = useMemo(() => faceGlowTexture(hw), [hw])
+  const kind = extendKind(hw)
+  const slide = useRef<THREE.Group>(null)
+  const depthM = Math.max(0.02, mm(hw.depthMm))
+  // Auszug: Vollauszug ca. 75 % der Tiefe, weich animiert
+  const slideTarget = kind && device.extended ? depthM * 0.75 : 0
+  useFrame((_, dt) => {
+    const g = slide.current
+    if (!g) return
+    g.position.z = THREE.MathUtils.damp(g.position.z, slideTarget, 7, dt)
+  })
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     onSelect(device.id)
   }
+  const dbl = (e: ThreeEvent<MouseEvent>) => {
+    e.stopPropagation()
+    if (kind) onToggleExtend?.(device.id)
+  }
+  const FACE_W = geo.faceW
+  const BODY_W = geo.bodyW
 
   if (!occupiesUnits(hw)) {
     // 0U-Gerät (z. B. vertikale PDU) seitlich hinten
@@ -139,7 +157,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
 
   const h = mm(hw.heightU * U_MM) - 0.0015
   const y = baseY + mm(FRAME_BOTTOM_MM + (device.positionU - 1) * U_MM) + h / 2 + 0.00075
-  const depth = Math.max(0.02, mm(hw.depthMm))
+  const depth = depthM
   const bodyColor = heatColor ? new THREE.Color(heatColor).multiplyScalar(0.6) : new THREE.Color(hw.color).multiplyScalar(0.7)
   if (hw.modelUrl && /^(data:|https:\/\/)/.test(hw.modelUrl)) {
     const w = Math.min(FACE_W, mm(hw.widthMm))
@@ -164,6 +182,86 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
       </group>
     )
   }
+  if (kind) {
+    const bw = Math.min(BODY_W, mm(hw.widthMm))
+    const plate = 0.0025
+    const wallH = kind === 'drawer' ? h * 0.86 : Math.min(h * 0.35, 0.018)
+    const bottomY = y - h / 2 + 0.006
+    const metal = { color: bodyColor, metalness: 0.5, roughness: 0.55 }
+    const railLen = Math.max(0.05, depth - 0.02)
+    return (
+      <group onClick={click} onDoubleClick={dbl}>
+        {/* feste Teleskopschienen an beiden Seiten und Befestigungswinkel */}
+        {[-1, 1].map((s) => (
+          <group key={s}>
+            <mesh position={[s * (bw / 2 + 0.006), bottomY + 0.012, frontRailZ - railLen / 2 - 0.004]}>
+              <boxGeometry args={[0.006, 0.02, railLen]} />
+              <meshStandardMaterial color="#8c939d" metalness={0.85} roughness={0.3} />
+            </mesh>
+            <mesh position={[s * (geo.railX + 0.004), bottomY + 0.012, frontRailZ - 0.002]}>
+              <boxGeometry args={[(FACE_W - bw) / 2, 0.03, 0.003]} />
+              <meshStandardMaterial color={hw.color} metalness={0.5} roughness={0.5} />
+            </mesh>
+          </group>
+        ))}
+        <group ref={slide}>
+          {/* Boden */}
+          <mesh position={[0, bottomY, frontRailZ - depth / 2]} castShadow receiveShadow>
+            <boxGeometry args={[bw, plate, depth]} />
+            <meshStandardMaterial {...metal} />
+          </mesh>
+          {/* Seiten und Rückwand */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * (bw / 2 - plate / 2), bottomY + wallH / 2, frontRailZ - depth / 2]} castShadow>
+              <boxGeometry args={[plate, wallH, depth]} />
+              <meshStandardMaterial {...metal} />
+            </mesh>
+          ))}
+          <mesh position={[0, bottomY + wallH / 2, frontRailZ - depth + plate / 2]}>
+            <boxGeometry args={[bw, wallH, plate]} />
+            <meshStandardMaterial {...metal} />
+          </mesh>
+          {/* bewegliche Innenschienen */}
+          {[-1, 1].map((s) => (
+            <mesh key={`r${s}`} position={[s * (bw / 2 + 0.003), bottomY + 0.012, frontRailZ - railLen / 2 - 0.004]}>
+              <boxGeometry args={[0.003, 0.014, railLen]} />
+              <meshStandardMaterial color="#b4bac2" metalness={0.9} roughness={0.25} />
+            </mesh>
+          ))}
+          {kind === 'drawer' ? (
+            <mesh position={[0, y, frontRailZ + 0.003]} castShadow>
+              <boxGeometry args={[bw + 0.012, h, 0.004]} />
+              <meshStandardMaterial attach="material-0" color={hw.color} />
+              <meshStandardMaterial attach="material-1" color={hw.color} />
+              <meshStandardMaterial attach="material-2" color={hw.color} />
+              <meshStandardMaterial attach="material-3" color={hw.color} />
+              <meshStandardMaterial attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#000000')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 0} />
+              <meshStandardMaterial attach="material-5" color={hw.color} />
+              {selected && <Edges color="#5b8cff" lineWidth={2} />}
+            </mesh>
+          ) : (
+            <>
+              {/* Frontlippe mit Griffmulde */}
+              <mesh position={[0, bottomY + wallH / 2, frontRailZ + 0.002]} castShadow>
+                <boxGeometry args={[bw + 0.012, wallH, 0.004]} />
+                <meshStandardMaterial color={hw.color} metalness={0.5} roughness={0.5} emissive={selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#000'} emissiveIntensity={selected ? 0.25 : hasError ? 0.3 : 0} />
+              </mesh>
+              <mesh position={[0, bottomY + wallH / 2, frontRailZ + 0.006]}>
+                <boxGeometry args={[Math.min(0.12, bw * 0.4), Math.max(0.006, wallH * 0.4), 0.006]} />
+                <meshStandardMaterial color="#9aa1ab" metalness={0.85} roughness={0.3} />
+              </mesh>
+              {/* unsichtbare Trefferfläche über die volle Höhe */}
+              <mesh position={[0, y, frontRailZ - depth / 2]}>
+                <boxGeometry args={[bw, h, depth]} />
+                <meshBasicMaterial transparent opacity={0} depthWrite={false} />
+                {selected && <Edges color="#5b8cff" lineWidth={2} />}
+              </mesh>
+            </>
+          )}
+        </group>
+      </group>
+    )
+  }
   return (
     <group onClick={click}>
       <mesh position={[0, y, frontRailZ - depth / 2]} castShadow receiveShadow>
@@ -176,7 +274,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
         <meshStandardMaterial attach="material-1" color={hw.color} />
         <meshStandardMaterial attach="material-2" color={hw.color} />
         <meshStandardMaterial attach="material-3" color={hw.color} />
-        <meshStandardMaterial attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissiveMap={heatColor || selected || hasError ? null : glowTex} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#ffffff')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 1.1} />
+        <meshStandardMaterial key={heatColor || selected || hasError ? 'flat' : 'glow'} attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissiveMap={heatColor || selected || hasError ? null : glowTex} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#ffffff')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 1.1} />
         <meshStandardMaterial attach="material-5" color={hw.color} />
         {selected && <Edges color="#5b8cff" lineWidth={2} />}
       </mesh>
@@ -184,8 +282,11 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   )
 }
 
-export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat, showCables, highlightCableId }: RackModelProps) {
+export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat, showCables, highlightCableId, onToggleExtend }: RackModelProps) {
   const c = rack.config
+  const geo = mountGeo(c.mountInch ?? 19)
+  const RAIL_X = geo.railX
+  const FACE_W = geo.faceW
   const { W, D, H, lift } = rackDimensions(rack)
   const cx = H / 2 + lift
   const frontZ = D / 2
@@ -264,6 +365,8 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
             hasError={errorDeviceIds.has(d.id)}
             onSelect={onSelect}
             heatColor={heat?.deviceColors.get(d.id)}
+            geo={geo}
+            onToggleExtend={onToggleExtend}
           />
         )
       })}

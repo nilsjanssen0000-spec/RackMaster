@@ -263,7 +263,7 @@ input:disabled { opacity: .55; }
 
 /* Kategorie-Farben */
 .cat-server { --c: #4f7cff; } .cat-network { --c: #34c37a; } .cat-patch { --c: #9aa4b2; } .cat-power { --c: #f0b43c; }
-.cat-storage { --c: #a06bff; } .cat-cooling { --c: #3cc8e0; } .cat-security { --c: #ff7a59; } .cat-accessory { --c: #5c6370; }
+.cat-storage { --c: #a06bff; } .cat-cooling { --c: #3cc8e0; } .cat-security { --c: #ff7a59; } .cat-audio { --c: #e05fa8; } .cat-accessory { --c: #5c6370; }
 .cat-dot { width: 10px; height: 10px; border-radius: 3px; background: var(--c); flex: none; }
 .cat-dot.big { width: 28px; height: 28px; border-radius: 6px; opacity: .85; }
 
