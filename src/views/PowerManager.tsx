@@ -1,6 +1,8 @@
+import { useState } from 'react'
+import { autoDistribute, computeDistribution } from '../domain/powerDistribution'
 import { computePower, computeStats, deviceName } from '../domain/rackLogic'
 import type { PowerStatus } from '../domain/rackLogic'
-import { CATEGORY_LABELS } from '../domain/types'
+import { CATEGORY_LABELS, FEED_NAMES } from '../domain/types'
 import type { Category } from '../domain/types'
 import { fmt1, fmtInt, fmtW } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
@@ -33,7 +35,11 @@ export function PowerManager() {
   const racks = useRackStore((s) => s.racks)
   const setActive = useRackStore((s) => s.setActiveRack)
   const updatePower = useRackStore((s) => s.updatePower)
+  const setPowerFeed = useRackStore((s) => s.setPowerFeed)
+  const updateCircuit = useRackStore((s) => s.updateCircuit)
+  const addCables = useRackStore((s) => s.addCables)
   const { lookup } = useHardwareLookup()
+  const [msg, setMsg] = useState<string | null>(null)
 
   if (!rack) return <section className="page"><div className="card empty">Kein Schrank vorhanden.</div></section>
 
@@ -45,6 +51,14 @@ export function PowerManager() {
     .map((d) => ({ d, hw: lookup(d.hardwareId) }))
     .filter((x) => x.hw && x.hw.powerW > 0)
     .sort((a, b) => b.hw!.powerW - a.hw!.powerW)
+  const dist = computeDistribution(rack, lookup)
+  const feedCount = Math.max(1, Math.min(FEED_NAMES.length, Math.floor(p.feeds)))
+  const distribute = () => {
+    const cables = autoDistribute(rack, lookup)
+    if (!cables.length) return setMsg('Keine freien Steckdosen oder keine offenen Verbraucher.')
+    const r = addCables(rack.id, cables)
+    setMsg(r.ok ? `${cables.length} Stromkabel angelegt. Du findest sie im Cable Manager.` : r.reason)
+  }
 
   return (
     <section className="page">
@@ -86,6 +100,75 @@ export function PowerManager() {
           {s.upsUtilizationPct !== null && s.upsStatus && (
             <Gauge label="Auslastung USV" pct={s.upsUtilizationPct} status={s.upsStatus} detail={`${fmtW(s.totalW)} von ${fmtW(p.upsCapacityW)}`} />
           )}
+        </div>
+      </div>
+
+      <div className="card table-wrap">
+        <h3>Einspeisungen und Stromkreise</h3>
+        <table className="table compact">
+          <thead><tr><th>Einspeisung</th><th>Unterverteilung</th><th>Sicherung</th><th>Stecker</th><th className="num">Absicherung</th><th className="num">Last normal</th><th className="num">Last bei Ausfall</th><th>Notiz</th></tr></thead>
+          <tbody>
+            {dist.feeds.map((f) => {
+              const c = p.circuits?.[f.feed] ?? {}
+              const over = f.normalW > f.capacityW || (p.redundant && feedCount >= 2 && f.failoverW > f.capacityW)
+              return (
+                <tr key={f.feed}>
+                  <td><strong>{f.name}</strong></td>
+                  <td><input className="cell-input" value={c.panel ?? ''} placeholder="z. B. UV-EG-02" aria-label={`Unterverteilung ${f.name}`} onChange={(e) => updateCircuit(rack.id, f.feed, { panel: e.target.value })} /></td>
+                  <td><input className="cell-input short" value={c.breaker ?? ''} placeholder="F12" aria-label={`Sicherung ${f.name}`} onChange={(e) => updateCircuit(rack.id, f.feed, { breaker: e.target.value })} /></td>
+                  <td><input className="cell-input short" value={c.plug ?? ''} placeholder="CEE 32 A" aria-label={`Stecker ${f.name}`} onChange={(e) => updateCircuit(rack.id, f.feed, { plug: e.target.value })} /></td>
+                  <td className="num">{p.ampsPerFeed} A · {fmtW(f.capacityW)}</td>
+                  <td className="num">{fmtW(f.normalW)}</td>
+                  <td className={`num${over ? ' pw-over' : ''}`}>{feedCount >= 2 ? fmtW(f.failoverW) : '–'}</td>
+                  <td><input className="cell-input" value={c.notes ?? ''} aria-label={`Notiz ${f.name}`} onChange={(e) => updateCircuit(rack.id, f.feed, { notes: e.target.value })} /></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+        <p className="muted small" style={{ padding: '0 16px 12px' }}>Last aus den Stromkabeln: Ein Gerät mit zwei Netzteilen teilt seine Last auf beide Seiten auf; fällt eine Seite aus, trägt die andere die volle Last.</p>
+      </div>
+
+      <div className="card">
+        <div className="row">
+          <h3 style={{ margin: 0 }}>PDU- und USV-Verteilung</h3>
+          <div className="row gap">
+            {msg && <span className="muted small" role="status">{msg}</span>}
+            <button type="button" className="btn" disabled={!dist.unconnected.length || !dist.sources.length} onClick={distribute} title="Freie Netzteile automatisch auf freie Steckdosen verteilen, Netzteil 1 auf A, Netzteil 2 auf B">
+              {dist.unconnected.length ? `${dist.unconnected.length} offene Verbraucher automatisch verteilen` : 'Alle Verbraucher angeschlossen'}
+            </button>
+          </div>
+        </div>
+        {dist.warnings.length > 0 && (
+          <div className="warnings" style={{ margin: '12px 0' }}><ul>{dist.warnings.map((w) => <li key={w}>{w}</li>)}</ul></div>
+        )}
+        <div className="pdu-grid">
+          {dist.sources.map((src) => (
+            <div key={src.device.id} className="pdu-card">
+              <div className="row">
+                <div>
+                  <strong>{src.name}</strong>
+                  <div className="muted small">U{src.device.positionU} · {src.usedOutlets}/{src.outlets.length} Steckdosen · {fmtW(src.loadW)}</div>
+                </div>
+                <label className="field inline">
+                  <span>Einspeisung</span>
+                  <select value={src.feed} onChange={(e) => setPowerFeed(rack.id, src.device.id, Number(e.target.value))}>
+                    {FEED_NAMES.slice(0, feedCount).map((n, i) => <option key={n} value={i}>{n}</option>)}
+                  </select>
+                </label>
+              </div>
+              <div className="port-grid">
+                {src.outlets.map((o) => (
+                  <span key={o.port} className={`port${o.cable ? ' used' : ''}`} title={o.consumerName ? `${o.port} → ${o.consumerName} (${o.cable!.number})` : `${o.port} frei`}>
+                    {o.port.replace('OUT', '')}
+                  </span>
+                ))}
+              </div>
+              <ul className="pdu-list">
+                {src.outlets.filter((o) => o.cable).map((o) => <li key={o.port}><span className="muted">{o.port}</span> {o.consumerName}</li>)}
+              </ul>
+            </div>
+          ))}
         </div>
       </div>
 

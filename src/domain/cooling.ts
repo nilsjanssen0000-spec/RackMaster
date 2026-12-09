@@ -1,6 +1,6 @@
 import type { HardwareLookup } from './rackLogic'
 import { deviceName, heatBtuH, occupiesUnits } from './rackLogic'
-import type { CoolingConfig, PlacedDevice, Rack } from './types'
+import type { CoolingConfig, FanLocation, PlacedDevice, Rack } from './types'
 
 /**
  * Vereinfachtes thermisches Planungsmodell, keine CFD-Simulation.
@@ -27,6 +27,16 @@ const DESIGN_DELTA_K = 12
 const AIR_FACTOR = 3600 / (1.2 * 1005)
 
 export type Zone = 'ok' | 'warn' | 'critical'
+
+/** Volumenstrom der konfigurierten Lüfter je Position in m³/h */
+export function fanAirflow(cfg: Pick<CoolingConfig, 'fans'>): Record<FanLocation, number> {
+  const out: Record<FanLocation, number> = { roof: 0, rearDoor: 0, frontDoor: 0, floor: 0 }
+  for (const f of cfg.fans ?? []) out[f.location] += Math.max(0, f.count) * Math.max(0, f.airflowM3h)
+  return out
+}
+
+/** Wirkung von Lüftern: Anteil (0–max) abhängig vom Verhältnis Lüfter-Volumenstrom zu Luftbedarf */
+const fanEffect = (airflow: number, required: number, max: number) => (required > 0 ? Math.min(max, (airflow / required) * max) : airflow > 0 ? max : 0)
 
 export function zoneFor(tempC: number): Zone {
   if (tempC > ALLOWABLE_MAX_C) return 'critical'
@@ -62,6 +72,8 @@ export interface CoolingSummary {
   utilizationPct: number | null
   openGapsU: number
   fanUnits: number
+  /** Volumenstrom der konfigurierten Schranklüfter in m³/h */
+  fanAirflowM3h: number
   maxInletC: number
   devices: DeviceThermal[]
   units: UnitThermal[]
@@ -99,11 +111,16 @@ export function computeCooling(rack: Rack, lookup: HardwareLookup, override?: Pa
   const isGap = (i: number) => i >= lo && i <= hi && slot[i] === null
   const openGapsU = slot.filter((_, i) => isGap(i)).length
 
-  const doorK = (rack.config.frontDoor === 'glass' ? GLASS_FRONT_K : 0) + (rack.config.rearDoor === 'glass' ? GLASS_REAR_K : 0)
-  const recirc = cfg.containment ? GAP_RECIRC_K * 0.3 : GAP_RECIRC_K
+  const required = (heatW * AIR_FACTOR) / DESIGN_DELTA_K
+  const air = fanAirflow(cfg)
+  // Dachlüfter mindern die Schichtung, Rücktür-Lüfter die Rückströmung, Front-/Bodenlüfter den Nachteil geschlossener Türen
+  const strat = STRAT_PER_U * (1 - fanEffect(air.roof, required, 0.6))
+  const doorK = ((rack.config.frontDoor === 'glass' ? GLASS_FRONT_K : 0) + (rack.config.rearDoor === 'glass' ? GLASS_REAR_K : 0))
+    * (1 - fanEffect(air.frontDoor + air.floor + air.rearDoor, required, 0.7))
+  const recirc = (cfg.containment ? GAP_RECIRC_K * 0.3 : GAP_RECIRC_K) * (1 - fanEffect(air.rearDoor + air.roof, required, 0.4))
 
   const estimateInlet = (i: number) => {
-    let t = cfg.inletTempC + i * STRAT_PER_U + doorK
+    let t = cfg.inletTempC + i * strat + doorK
     const gaps = (isGap(i - 1) ? 1 : 0) + (isGap(i + 1) ? 1 : 0) + (isGap(i) ? 1 : 0)
     t += gaps * recirc
     if (fans.some((f) => Math.abs(f - 1 - i) <= 3)) t -= FAN_BONUS_K
@@ -153,11 +170,17 @@ export function computeCooling(rack: Rack, lookup: HardwareLookup, override?: Pa
   if (rack.config.frontDoor === 'glass') hints.push('Die Glastür vorn behindert die Luftzufuhr. Für Server ist eine perforierte Tür besser.')
   if (utilizationPct !== null && utilizationPct > 100) hints.push(`Die Wärmelast (${Math.round(heatW)} W) übersteigt die Kühlleistung (${cfg.coolingCapacityW} W).`)
   if (cfg.inletTempC < 18) hints.push('Die Zuluft liegt unter 18 °C; das kostet Energie ohne Nutzen für die Geräte.')
+  const fanTotal = air.roof + air.rearDoor + air.frontDoor + air.floor
+  const closed = rack.config.frontDoor === 'glass' || rack.config.rearDoor === 'glass'
+  if (closed && heatW > 0 && fanTotal < required) {
+    hints.push(`Geschlossene Tür: Die Lüfter fördern ${Math.round(fanTotal)} m³/h, gebraucht werden etwa ${Math.round(required)} m³/h.`)
+  }
 
   return {
     heatW,
     heatBtuH: heatBtu,
-    airflowM3h: Math.round(heatW * AIR_FACTOR / DESIGN_DELTA_K),
+    airflowM3h: Math.round(required),
+    fanAirflowM3h: Math.round(fanTotal),
     capacityW: cfg.coolingCapacityW,
     utilizationPct,
     openGapsU,
@@ -174,4 +197,40 @@ export function heatColor(tempC: number): string {
   const t = Math.max(0, Math.min(1, (tempC - 18) / (35 - 18)))
   const hue = (1 - t) * 220
   return `hsl(${Math.round(hue)}, 85%, ${Math.round(50 + (1 - Math.abs(t - 0.5) * 2) * 5)}%)`
+}
+
+export interface FailurePoint { minute: number; tempC: number }
+
+/**
+ * Grobe Abschätzung bei Ausfall der Klimatisierung mit zwei Wärmespeichern:
+ * 1. Raumluft plus ein Teil der Gerätemasse (25 % von Gewicht × 470 J/(kg·K), Stahl) nimmt die Wärmelast auf.
+ * 2. Wände, Decke und Boden (Würfelraum, Oberfläche 6·V^(2/3), wirksam 20 kJ/(m²·K)) nehmen Wärme über einen
+ *    Wärmeübergang von 8 W/(m²·K) auf.
+ * Lüftung, Türen und Außenluft bleiben unberücksichtigt. Ergebnis: schneller Anstieg in den ersten Minuten,
+ * danach langsamer. Planungshilfe, keine Simulation des echten Raums.
+ */
+export function simulateFailure(heatW: number, startC: number, roomVolumeM3: number, equipmentKg: number, minutes = 30): FailurePoint[] {
+  const v = Math.max(1, roomVolumeM3)
+  const area = 6 * v ** (2 / 3)
+  const cAir = 1.2 * 1005 * v + 0.25 * 470 * Math.max(0, equipmentKg)
+  const cWall = area * 20_000
+  const hA = 8 * area
+  const dt = 5
+  let air = startC
+  let wall = startC
+  const out: FailurePoint[] = [{ minute: 0, tempC: startC }]
+  for (let m = 1; m <= minutes; m++) {
+    for (let t = 0; t < 60; t += dt) {
+      const q = hA * (air - wall)
+      air += ((heatW - q) * dt) / cAir
+      wall += (q * dt) / cWall
+    }
+    out.push({ minute: m, tempC: Math.round(air * 10) / 10 })
+  }
+  return out
+}
+
+/** Minute, ab der die Temperatur den Grenzwert überschreitet; null, wenn nie im Zeitraum */
+export function minutesUntil(points: FailurePoint[], limitC: number): number | null {
+  return points.find((p) => p.tempC > limitC)?.minute ?? null
 }

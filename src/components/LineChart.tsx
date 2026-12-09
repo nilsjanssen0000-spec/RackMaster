@@ -20,8 +20,11 @@ function niceTicks(min: number, max: number, count = 4): number[] {
 }
 
 /** Einfaches Liniendiagramm für eine Messgröße mit Grenzwertlinien und Hover-Tooltip */
-export function LineChart({ points, unit, thresholds = [], from, to, label }: {
+export function LineChart({ points, unit, thresholds = [], from, to, label, formatX, xTickValues }: {
   points: Point[]; unit: string; thresholds?: Threshold[]; from: number; to: number; label: string
+  /** Eigene Beschriftung der x-Achse (Standard: Datum/Uhrzeit) */
+  formatX?: (t: number) => string
+  xTickValues?: number[]
 }) {
   const ref = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<Point | null>(null)
@@ -53,8 +56,9 @@ export function LineChart({ points, unit, thresholds = [], from, to, label }: {
   const first = new Date(from)
   if (days) first.setHours(24, 0, 0, 0)
   else first.setHours(Math.ceil(first.getHours() / 6) * 6, 0, 0, 0)
-  for (let t = first.getTime(); t <= to; t += step) xTicks.push(t)
-  const fmtX = (t: number) => (days ? new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))
+  if (xTickValues) xTicks.push(...xTickValues)
+  else for (let t = first.getTime(); t <= to; t += step) xTicks.push(t)
+  const fmtX = (t: number) => formatX ? formatX(t) : (days ? new Date(t).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' }) : new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }))
 
   const onMove = (e: MouseEvent) => {
     const box = ref.current?.getBoundingClientRect()
@@ -92,7 +96,7 @@ export function LineChart({ points, unit, thresholds = [], from, to, label }: {
       {hover && (
         <div className="chart-tip" style={{ left: `${(x(hover.t) / W) * 100}%` }}>
           <b>{nf.format(hover.v)} {unit}</b>
-          <span>{new Date(hover.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
+          <span>{formatX ? formatX(hover.t) : new Date(hover.t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
         </div>
       )}
     </div>

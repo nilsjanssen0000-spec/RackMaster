@@ -29,7 +29,22 @@ export interface PowerConfig {
   upsCapacityW: number
   /** Warnschwelle in Prozent der Planungskapazität */
   warnThresholdPct: number
+  /** Dokumentation der Stromkreise, Index = Einspeisung (0 = A, 1 = B, …) */
+  circuits?: CircuitInfo[]
 }
+
+/** Dokumentation eines Stromkreises / einer Einspeisung */
+export interface CircuitInfo {
+  /** Unterverteilung, z. B. "UV-EG-02" */
+  panel?: string
+  /** Sicherung/Stromkreis, z. B. "F12" */
+  breaker?: string
+  /** Steckertyp, z. B. "CEE 32 A" */
+  plug?: string
+  notes?: string
+}
+
+export const FEED_NAMES = ['A', 'B', 'C', 'D'] as const
 
 export interface CoolingConfig {
   /** Zulufttemperatur im Kaltgang in °C */
@@ -38,6 +53,28 @@ export interface CoolingConfig {
   coolingCapacityW: number
   /** Kalt-/Warmgang-Einhausung vorhanden (weniger Rückströmung) */
   containment: boolean
+  /** Zusätzliche Lüfter am Schrank (Dach, Türen, Boden) */
+  fans?: FanUnit[]
+  /** Raumvolumen für das Ausfallszenario in m³ */
+  roomVolumeM3?: number
+}
+
+export type FanLocation = 'roof' | 'rearDoor' | 'frontDoor' | 'floor'
+
+export const FAN_LOCATION_LABELS: Record<FanLocation, string> = {
+  roof: 'Dachlüfter (oben, saugt Warmluft ab)',
+  rearDoor: 'Rücktür (bläst nach hinten aus)',
+  frontDoor: 'Fronttür (drückt Kaltluft hinein)',
+  floor: 'Boden (Kaltluft von unten)',
+}
+
+/** Lüfterposition am Schrank */
+export interface FanUnit {
+  id: string
+  location: FanLocation
+  count: number
+  /** Volumenstrom je Lüfter in m³/h */
+  airflowM3h: number
 }
 
 export interface RackConfig {
@@ -188,6 +225,8 @@ export interface PlacedDevice {
   /** Gemessene Ansaugtemperatur in °C (überschreibt die Schätzung) */
   measuredInletC?: number
   network?: NetworkInfo
+  /** Für PDU/USV: an welcher Einspeisung (0 = A, 1 = B, …) sie hängt */
+  powerFeed?: number
 }
 
 /** Eintrag im Änderungsprotokoll eines Schranks */

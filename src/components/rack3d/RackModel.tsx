@@ -9,6 +9,7 @@ import type { DoorType, HardwareModel, PlacedDevice, Rack } from '../../domain/t
 import { U_MM } from '../../domain/types'
 import { mm, rackDimensions } from './geometry'
 import { Cables3D } from './Cables3D'
+import { ImportedModel } from './ImportedModel'
 import { faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
 
 
@@ -139,6 +140,29 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   const y = baseY + mm(FRAME_BOTTOM_MM + (device.positionU - 1) * U_MM) + h / 2 + 0.00075
   const depth = Math.max(0.02, mm(hw.depthMm))
   const bodyColor = heatColor ? new THREE.Color(heatColor).multiplyScalar(0.6) : new THREE.Color(hw.color).multiplyScalar(0.7)
+  if (hw.modelUrl && /^(data:|https:\/\/)/.test(hw.modelUrl)) {
+    const w = Math.min(FACE_W, mm(hw.widthMm))
+    const box = (
+      <mesh position={[0, y, frontRailZ - depth / 2]}>
+        <boxGeometry args={[w, h * 0.98, depth]} />
+        <meshStandardMaterial color={bodyColor} metalness={0.55} roughness={0.5} />
+      </mesh>
+    )
+    return (
+      <group onClick={click}>
+        <group position={[0, y, frontRailZ + 0.004 - depth / 2]}>
+          <ImportedModel url={hw.modelUrl} size={[w, h, depth + 0.008]} fallback={<group position={[0, -y, -(frontRailZ + 0.004 - depth / 2)]}>{box}</group>} highlight={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : undefined)} />
+        </group>
+        {selected && (
+          <mesh position={[0, y, frontRailZ - depth / 2]}>
+            <boxGeometry args={[w, h, depth]} />
+            <meshBasicMaterial transparent opacity={0} />
+            <Edges color="#5b8cff" lineWidth={2} />
+          </mesh>
+        )}
+      </group>
+    )
+  }
   return (
     <group onClick={click}>
       <mesh position={[0, y, frontRailZ - depth / 2]} castShadow receiveShadow>

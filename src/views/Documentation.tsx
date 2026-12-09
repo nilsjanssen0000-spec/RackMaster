@@ -9,7 +9,7 @@ import { bomReport, cableReport, inventoryReport, ipReport, powerReport } from '
 import type { Category, Rack } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS } from '../domain/types'
 import { fmt1 } from '../lib/format'
-import { useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { currentUser, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 type SectionId = 'overview' | 'elevation' | 'bom' | 'power' | 'cooling' | 'network' | 'cables' | 'inventory' | 'notes' | 'changelog'
 
@@ -44,7 +44,9 @@ export function Documentation() {
   const { lookup } = useHardwareLookup()
   const rack = racks.find((r) => r.id === activeRackId) ?? racks[0]
   const [enabled, setEnabled] = useState<Set<SectionId>>(() => new Set(SECTIONS.map((s) => s.id)))
-  const [entry, setEntry] = useState(() => ({ date: today(), author: '', text: '' }))
+  const me = useRackStore(currentUser)
+  const companyName = useRackStore((s) => s.companyName)
+  const [entry, setEntry] = useState(() => ({ date: today(), author: me?.name ?? '', text: '' }))
   const [error, setError] = useState<string | null>(null)
   const [createdAt] = useState(() => new Date().toLocaleDateString('de-DE'))
 
@@ -114,14 +116,14 @@ export function Documentation() {
           </form>
         </aside>
 
-        <DocPaper rack={rack} lookup={lookup} enabled={enabled} createdAt={createdAt} onRemoveChange={(id) => { if (window.confirm('Eintrag löschen?')) removeChange(rack.id, id) }} />
+        <DocPaper rack={rack} lookup={lookup} enabled={enabled} createdAt={createdAt} company={companyName} author={me?.name} onRemoveChange={(id) => { if (window.confirm('Eintrag löschen?')) removeChange(rack.id, id) }} />
       </div>
     </section>
   )
 }
 
-function DocPaper({ rack, lookup, enabled, createdAt, onRemoveChange }: {
-  rack: Rack; lookup: HardwareLookup; enabled: Set<SectionId>; createdAt: string; onRemoveChange: (id: string) => void
+function DocPaper({ rack, lookup, enabled, createdAt, company, author, onRemoveChange }: {
+  rack: Rack; lookup: HardwareLookup; enabled: Set<SectionId>; createdAt: string; company: string; author?: string; onRemoveChange: (id: string) => void
 }) {
   const stats = useMemo(() => computeStats(rack, lookup), [rack, lookup])
   const power = useMemo(() => computePower(rack, lookup), [rack, lookup])
@@ -135,7 +137,7 @@ function DocPaper({ rack, lookup, enabled, createdAt, onRemoveChange }: {
   return (
     <article className="doc-paper" aria-label="Dokumentvorschau">
       <header className="doc-cover">
-        <div className="doc-kicker">Schrankdokumentation</div>
+        <div className="doc-kicker">Schrankdokumentation{company.trim() ? ` · ${company.trim()}` : ''}</div>
         <h1>{rack.name}</h1>
         <dl className="doc-meta">
           <div><dt>Standort</dt><dd>{rack.location || '–'}</dd></div>
@@ -234,7 +236,7 @@ function DocPaper({ rack, lookup, enabled, createdAt, onRemoveChange }: {
         </section>
       )}
 
-      <footer className="doc-footer">Erstellt mit RackMaster · {createdAt}</footer>
+      <footer className="doc-footer">Erstellt mit RackMaster · {createdAt}{author ? ` · ${author}` : ''}</footer>
     </article>
   )
 }

@@ -7,7 +7,7 @@ import { CABLE_TYPES } from './types'
 export function portsFor(hw: HardwareModel | undefined, kind: 'data' | 'power'): string[] {
   if (!hw) return []
   if (kind === 'data') return Array.from({ length: Math.max(0, Math.floor(hw.networkPorts)) }, (_, i) => String(i + 1))
-  if (hw.category === 'power' && hw.type.match(/pdu|usv/i)) return Array.from({ length: 12 }, (_, i) => `OUT${i + 1}`)
+  if (hw.category === 'power' && hw.type.match(/pdu|usv|verteiler/i)) return Array.from({ length: 12 }, (_, i) => `OUT${i + 1}`)
   if (hw.powerW <= 0) return []
   return hw.powerW >= 300 ? ['PSU1', 'PSU2'] : ['PSU1']
 }

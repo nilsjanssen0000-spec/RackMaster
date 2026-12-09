@@ -5,13 +5,43 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, occupiesUnits } from '../domain/rackLogic'
-import type { Cable, ChangeEntry, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
+import type { Cable, ChangeEntry, CircuitInfo, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
 import { isValidIsoDate } from '../domain/inventory'
 import { mergeReadings, validateReading } from '../domain/monitoring'
+import { autoDistribute } from '../domain/powerDistribution'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
+
+export type UserRole = 'admin' | 'planer' | 'viewer'
+export const ROLE_LABELS: Record<UserRole, string> = {
+  admin: 'Administrator',
+  planer: 'Planer',
+  viewer: 'Betrachter',
+}
+export const ROLE_HINTS: Record<UserRole, string> = {
+  admin: 'darf alles, auch Benutzer verwalten',
+  planer: 'darf Schränke und Komponenten bearbeiten',
+  viewer: 'darf nur ansehen (Ansichtsmodus, z. B. für Kundenpräsentationen)',
+}
+export interface AppUser {
+  id: string
+  name: string
+  role: UserRole
+  email?: string
+}
+
+/** Aktionen, die auch im Ansichtsmodus erlaubt sind */
+const ALWAYS_ALLOWED = new Set(['setActiveRack', 'selectDevice', 'saveUser', 'deleteUser', 'setCurrentUser', 'setCompanyName'])
+export const READONLY_REASON = 'Ansichtsmodus: Als Betrachter sind Änderungen gesperrt.'
+
+export function currentUser(s: Pick<RackState, 'users' | 'currentUserId'>): AppUser | undefined {
+  return s.users.find((u) => u.id === s.currentUserId)
+}
+export function isReadonly(s: Pick<RackState, 'users' | 'currentUserId'>): boolean {
+  return currentUser(s)?.role === 'viewer'
+}
 
 interface RackState {
   racks: Rack[]
@@ -19,6 +49,18 @@ interface RackState {
   activeRackId: string | null
   /** Auswahl im Designer (nicht persistiert) */
   selectedDeviceId: string | null
+  /** Benutzerprofile auf diesem Gerät */
+  users: AppUser[]
+  currentUserId: string | null
+  /** Firma bzw. Kunde, erscheint z. B. auf der Dokumentation */
+  companyName: string
+  /** Zeitpunkt der letzten gesperrten Änderung im Ansichtsmodus (nicht persistiert) */
+  blockedAt: number | null
+
+  saveUser: (user: AppUser) => Result
+  deleteUser: (id: string) => Result
+  setCurrentUser: (id: string) => void
+  setCompanyName: (name: string) => void
 
   setActiveRack: (id: string | null) => void
   selectDevice: (id: string | null) => void
@@ -40,6 +82,10 @@ interface RackState {
   setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
   saveCable: (rackId: string, cable: Cable) => Result
   removeCable: (rackId: string, cableId: string) => void
+  /** Legt mehrere Kabel an; bricht beim ersten ungültigen Kabel ohne Änderung ab */
+  addCables: (rackId: string, cables: Cable[]) => Result
+  setPowerFeed: (rackId: string, deviceId: string, feed: number) => void
+  updateCircuit: (rackId: string, feed: number, patch: CircuitInfo) => void
   updateDocs: (rackId: string, patch: Pick<RackDocs, 'owner' | 'notes'>) => void
   addChange: (rackId: string, entry: Omit<ChangeEntry, 'id'>) => Result
   removeChange: (rackId: string, entryId: string) => void
@@ -175,8 +221,15 @@ export function demoRack(): Rack {
     ],
   }
   rack.readings = demoReadings()
+  dv[0].powerFeed = 0
+  dv[1].powerFeed = 1
+  rack.power.circuits = [
+    { panel: 'UV-EG-02', breaker: 'F12', plug: 'CEE 32 A' },
+    { panel: 'UV-EG-03', breaker: 'F07', plug: 'CEE 32 A' },
+  ]
   rack.power.ampsPerFeed = 32
   rack.power.upsCapacityW = 6000
+  rack.cables = [...rack.cables, ...autoDistribute(rack, makeLookup(HARDWARE_CATALOG))]
   return rack
 }
 
@@ -189,12 +242,44 @@ export const useRackStore = create<RackState>()(
         set((s) => ({ racks: s.racks.map((r) => (r.id === id ? touch(fn(r)) : r)) }))
 
       const initial = demoRack()
+      const admin: AppUser = { id: newId(), name: 'Administrator', role: 'admin' }
 
-      return {
+      const state: RackState = {
         racks: [initial],
         customHardware: [],
         activeRackId: initial.id,
         selectedDeviceId: null,
+        users: [admin],
+        currentUserId: admin.id,
+        companyName: '',
+        blockedAt: null,
+
+        saveUser: (user) => {
+          const s = get()
+          const name = user.name.trim()
+          if (!name) return { ok: false, reason: 'Name fehlt.' }
+          if (user.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(user.email.trim())) return { ok: false, reason: 'E-Mail-Adresse ist ungültig.' }
+          const me = currentUser(s)
+          if (s.users.length && me?.role !== 'admin') return { ok: false, reason: 'Nur Administratoren dürfen Benutzer verwalten.' }
+          const item: AppUser = { ...user, id: user.id || newId(), name, email: user.email?.trim() || undefined }
+          const next = s.users.some((u) => u.id === item.id) ? s.users.map((u) => (u.id === item.id ? item : u)) : [...s.users, item]
+          if (!next.some((u) => u.role === 'admin')) return { ok: false, reason: 'Es muss mindestens ein Administrator bleiben.' }
+          set({ users: next })
+          return { ok: true, id: item.id }
+        },
+
+        deleteUser: (id) => {
+          const s = get()
+          if (currentUser(s)?.role !== 'admin') return { ok: false, reason: 'Nur Administratoren dürfen Benutzer verwalten.' }
+          if (id === s.currentUserId) return { ok: false, reason: 'Der angemeldete Benutzer kann sich nicht selbst löschen.' }
+          const next = s.users.filter((u) => u.id !== id)
+          if (!next.some((u) => u.role === 'admin')) return { ok: false, reason: 'Es muss mindestens ein Administrator bleiben.' }
+          set({ users: next })
+          return { ok: true }
+        },
+
+        setCurrentUser: (id) => { if (get().users.some((u) => u.id === id)) set({ currentUserId: id }) },
+        setCompanyName: (name) => set({ companyName: name }),
 
         setActiveRack: (id) => set({ activeRackId: id, selectedDeviceId: null }),
         selectDevice: (id) => set({ selectedDeviceId: id }),
@@ -360,6 +445,32 @@ export const useRackStore = create<RackState>()(
         removeCable: (rackId, cableId) =>
           updateRack(rackId, (r) => ({ ...r, cables: (r.cables ?? []).filter((c) => c.id !== cableId) })),
 
+        addCables: (rackId, cables) => {
+          const rack = get().racks.find((r) => r.id === rackId)
+          if (!rack) return { ok: false, reason: 'Schrank nicht gefunden.' }
+          const lookup = lookupFor(get())
+          let next = rack
+          for (const c of cables) {
+            const item = { ...c, id: c.id || newId() }
+            const check = validateCable(next, item, lookup)
+            if (!check.ok) return { ok: false, reason: `${c.number}: ${check.reason}` }
+            next = { ...next, cables: [...(next.cables ?? []), item] }
+          }
+          updateRack(rackId, () => next)
+          return { ok: true }
+        },
+
+        setPowerFeed: (rackId, deviceId, feed) =>
+          updateRack(rackId, (r) => ({ ...r, devices: r.devices.map((d) => (d.id === deviceId ? { ...d, powerFeed: feed } : d)) })),
+
+        updateCircuit: (rackId, feed, patch) =>
+          updateRack(rackId, (r) => {
+            const circuits = [...(r.power.circuits ?? [])]
+            while (circuits.length <= feed) circuits.push({})
+            circuits[feed] = { ...circuits[feed], ...patch }
+            return { ...r, power: { ...r.power, circuits } }
+          }),
+
         updateDocs: (rackId, patch) => updateRack(rackId, (r) => ({ ...r, docs: { ...r.docs, ...patch } })),
 
         addChange: (rackId, entry) => {
@@ -409,6 +520,9 @@ export const useRackStore = create<RackState>()(
           for (const [label, v] of numeric) {
             if (!Number.isFinite(v) || v < 0) return { ok: false, reason: `${label} muss eine Zahl ≥ 0 sein.` }
           }
+          if (hw.modelUrl && !/^(data:model\/gltf-binary;|https:\/\/)/.test(hw.modelUrl)) {
+            return { ok: false, reason: '3D-Modell: bitte eine GLB-Datei hochladen oder eine https-Adresse angeben.' }
+          }
           const isCatalog = HARDWARE_CATALOG.some((m) => m.id === hw.id)
           if (isCatalog) return { ok: false, reason: 'Katalogeinträge können nicht überschrieben werden.' }
           const item: HardwareModel = { ...hw, id: hw.id || newId(), custom: true }
@@ -440,12 +554,28 @@ export const useRackStore = create<RackState>()(
           return { ok: true }
         },
       }
+
+      // Ansichtsmodus: Alle ändernden Aktionen sperren, solange ein Betrachter angemeldet ist
+      const guarded = state as unknown as Record<string, unknown>
+      for (const [key, fn] of Object.entries(guarded)) {
+        if (typeof fn !== 'function' || ALWAYS_ALLOWED.has(key)) continue
+        guarded[key] = (...args: unknown[]) => {
+          if (isReadonly(get())) {
+            const at = Date.now()
+            set({ blockedAt: at })
+            setTimeout(() => { if (get().blockedAt === at) set({ blockedAt: null }) }, 3500)
+            return key === 'createRack' || key === 'duplicateRack' ? null : { ok: false, reason: READONLY_REASON }
+          }
+          return (fn as (...a: unknown[]) => unknown)(...args)
+        }
+      }
+      return state
     },
     {
       name: 'rackmaster-v1',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId }),
+      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName }),
     },
   ),
 )

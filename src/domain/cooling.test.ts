@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
-import { computeCooling, exhaustRiseK, zoneFor } from './cooling'
+import { computeCooling, exhaustRiseK, minutesUntil, simulateFailure, zoneFor } from './cooling'
 import { makeLookup } from './rackLogic'
 import type { HardwareModel, Rack } from './types'
 
@@ -76,5 +76,32 @@ describe('Kühlung: passive Geräte', () => {
     const c = computeCooling(r, l)
     expect(c.devices[0].zone).toBe('critical')
     expect(c.hints.some((h) => h.includes('Ansaugtemperatur'))).toBe(false)
+  })
+
+  it('berücksichtigt konfigurierte Lüfter', () => {
+    const devs = [{ id: 'a', hardwareId: 's', positionU: 11 }]
+    const glass = rack(devs, { frontDoor: 'glass', rearDoor: 'glass' })
+    const without = computeCooling(glass, lookup)
+    const withFans = computeCooling(glass, lookup, { fans: [{ id: 'f', location: 'roof', count: 2, airflowM3h: 200 }] })
+    expect(withFans.fanAirflowM3h).toBe(400)
+    expect(withFans.maxInletC).toBeLessThan(without.maxInletC)
+    expect(without.hints.some((h) => h.includes('Geschlossene Tür'))).toBe(true)
+    expect(withFans.hints.some((h) => h.includes('Geschlossene Tür'))).toBe(false)
+  })
+})
+
+describe('Ausfall der Kühlung', () => {
+  it('steigt erst schnell, dann langsamer, und in großen Räumen langsamer', () => {
+    const small = simulateFailure(4000, 22, 30, 0, 30)
+    const big = simulateFailure(4000, 22, 120, 0, 30)
+    expect(small[0].tempC).toBe(22)
+    const first = small[5].tempC - small[0].tempC
+    const later = small[30].tempC - small[25].tempC
+    expect(first).toBeGreaterThan(later)
+    expect(later).toBeGreaterThan(0)
+    expect(big[10].tempC).toBeLessThan(small[10].tempC)
+    expect(small[30].tempC).toBeLessThan(60)
+    expect(minutesUntil(small, 27)).toBeGreaterThan(0)
+    expect(minutesUntil(big, 100)).toBeNull()
   })
 })

@@ -1,10 +1,12 @@
 import { NAV } from '../lib/nav'
 import type { ViewId } from '../lib/router'
 import { navigate } from '../lib/router'
+import { ROLE_LABELS, currentUser, useRackStore } from '../store/useRackStore'
 import { Icon } from './Icon'
 
 
 export function Sidebar({ current }: { current: ViewId }) {
+  const me = useRackStore(currentUser)
   return (
     <nav className="sidebar" aria-label="Hauptmenü">
       <div className="brand">
@@ -31,6 +33,12 @@ export function Sidebar({ current }: { current: ViewId }) {
           </li>
         ))}
       </ul>
+      {me && (
+        <button type="button" className="sidebar-user" onClick={() => navigate('settings')} title="Benutzer wechseln (Settings)">
+          <span className="avatar" aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span>
+          <span><b>{me.name}</b><small>{ROLE_LABELS[me.role]}</small></span>
+        </button>
+      )}
     </nav>
   )
 }

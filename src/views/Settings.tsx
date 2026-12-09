@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import { createBackup, parseBackup } from '../domain/backup'
 import { fmtInt } from '../lib/format'
-import { useRackStore } from '../store/useRackStore'
+import type { AppUser, UserRole } from '../store/useRackStore'
+import { ROLE_HINTS, ROLE_LABELS, currentUser, useRackStore } from '../store/useRackStore'
 
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024
 
@@ -12,6 +13,8 @@ export function Settings() {
   const customHardware = useRackStore((s) => s.customHardware)
   const replaceAll = useRackStore((s) => s.replaceAll)
   const resetToDemo = useRackStore((s) => s.resetToDemo)
+  const companyName = useRackStore((s) => s.companyName)
+  const setCompanyName = useRackStore((s) => s.setCompanyName)
   const fileRef = useRef<HTMLInputElement>(null)
   const [notice, setNotice] = useState<Notice>(null)
 
@@ -86,10 +89,84 @@ export function Settings() {
         </div>
 
         <div className="card">
-          <h3>Benutzer und Mandanten</h3>
-          <p className="muted small">Benutzerkonten, Rollen und getrennte Kundenbereiche brauchen einen Server mit Datenbank. Das ist für eine spätere Version geplant; bis dahin arbeitet RackMaster lokal ohne Anmeldung.</p>
+          <h3>Allgemein</h3>
+          <label className="field"><span>Firma / Kunde</span>
+            <input value={companyName} placeholder="erscheint auf der Dokumentation" onChange={(e) => setCompanyName(e.target.value)} />
+          </label>
+          <p className="muted small">Wird auf dem Deckblatt der Schrankdokumentation gedruckt.</p>
         </div>
+
+        <Users notify={setNotice} />
       </div>
     </section>
+  )
+}
+
+function Users({ notify }: { notify: (n: Notice) => void }) {
+  const users = useRackStore((s) => s.users)
+  const me = useRackStore(currentUser)
+  const saveUser = useRackStore((s) => s.saveUser)
+  const deleteUser = useRackStore((s) => s.deleteUser)
+  const setCurrentUser = useRackStore((s) => s.setCurrentUser)
+  const [draft, setDraft] = useState<AppUser>({ id: '', name: '', role: 'planer' })
+  const isAdmin = me?.role === 'admin'
+
+  const save = (u: AppUser) => {
+    const r = saveUser(u)
+    notify(r.ok ? { kind: 'ok', text: `Benutzer „${u.name.trim()}“ gespeichert.` } : { kind: 'error', text: r.reason })
+    return r.ok
+  }
+
+  return (
+    <div className="card settings-wide">
+      <h3>Benutzer und Rollen</h3>
+      <p className="muted small">
+        Profile auf diesem Gerät. Der angemeldete Name wird z. B. im Änderungsprotokoll eingetragen; die Rolle Betrachter sperrt alle Änderungen (Ansichtsmodus).
+        Echte Anmeldung mit Passwort und getrennte Kundenbereiche (Mandanten) brauchen einen Server und folgen mit dem Backend.
+      </p>
+      <table className="table compact user-table">
+        <thead><tr><th>Name</th><th>E-Mail</th><th>Rolle</th><th /></tr></thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.id} className={u.id === me?.id ? 'selected-row' : ''}>
+              <td><strong>{u.name}</strong>{u.id === me?.id && <span className="pill small">angemeldet</span>}</td>
+              <td>{u.email ?? <span className="muted">–</span>}</td>
+              <td>
+                {isAdmin ? (
+                  <select value={u.role} aria-label={`Rolle von ${u.name}`} onChange={(e) => save({ ...u, role: e.target.value as UserRole })}>
+                    {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+                  </select>
+                ) : ROLE_LABELS[u.role]}
+              </td>
+              <td className="actions">
+                {u.id !== me?.id && <button type="button" className="btn small" onClick={() => setCurrentUser(u.id)}>Wechseln</button>}
+                {isAdmin && u.id !== me?.id && (
+                  <button type="button" className="icon-btn danger" aria-label={`${u.name} löschen`} onClick={() => {
+                    if (!window.confirm(`Benutzer „${u.name}“ löschen?`)) return
+                    const r = deleteUser(u.id)
+                    if (!r.ok) notify({ kind: 'error', text: r.reason })
+                  }}>✕</button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {isAdmin ? (
+        <form className="row gap user-form" onSubmit={(e) => { e.preventDefault(); if (save(draft)) setDraft({ id: '', name: '', role: 'planer' }) }}>
+          <input required placeholder="Name" aria-label="Name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+          <input type="email" placeholder="E-Mail (optional)" aria-label="E-Mail" value={draft.email ?? ''} onChange={(e) => setDraft({ ...draft, email: e.target.value })} />
+          <select value={draft.role} aria-label="Rolle" onChange={(e) => setDraft({ ...draft, role: e.target.value as UserRole })}>
+            {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+          </select>
+          <button type="submit" className="btn primary">Benutzer anlegen</button>
+        </form>
+      ) : (
+        <p className="muted small">Benutzer verwalten nur Administratoren.</p>
+      )}
+      <ul className="role-hints muted small">
+        {(Object.keys(ROLE_LABELS) as UserRole[]).map((r) => <li key={r}><b>{ROLE_LABELS[r]}:</b> {ROLE_HINTS[r]}</li>)}
+      </ul>
+    </div>
   )
 }

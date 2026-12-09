@@ -1,5 +1,9 @@
 import { Suspense, lazy, useMemo, useState } from 'react'
-import { ALLOWABLE_MAX_C, DEFAULT_COOLING, RECOMMENDED_MAX_C, computeCooling, heatColor, zoneFor } from '../domain/cooling'
+import { LineChart } from '../components/LineChart'
+import { ALLOWABLE_MAX_C, DEFAULT_COOLING, RECOMMENDED_MAX_C, computeCooling, heatColor, minutesUntil, simulateFailure, zoneFor } from '../domain/cooling'
+import { computeStats } from '../domain/rackLogic'
+import type { FanLocation, FanUnit } from '../domain/types'
+import { FAN_LOCATION_LABELS } from '../domain/types'
 import type { Zone } from '../domain/cooling'
 import { fmt1, fmtInt, fmtW } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
@@ -33,6 +37,12 @@ export function CoolingManager() {
 
   const cfg = { ...DEFAULT_COOLING, ...rack.cooling }
   const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0))
+  const fans = cfg.fans ?? []
+  const setFans = (next: FanUnit[]) => updateCooling(rack.id, { fans: next })
+  const room = cfg.roomVolumeM3 ?? 40
+  const failure = simulateFailure(cooling.heatW, cfg.inletTempC, room, computeStats(rack, lookup).weightKg, 30)
+  const toWarn = minutesUntil(failure, RECOMMENDED_MAX_C)
+  const toCrit = minutesUntil(failure, ALLOWABLE_MAX_C)
 
   return (
     <section className="page">
@@ -103,6 +113,51 @@ export function CoolingManager() {
               </li>
             ))}
           </ol>
+        </div>
+      </div>
+
+      <div className="cooling-extra">
+        <div className="card">
+          <h3>Lüfterpositionen</h3>
+          <p className="muted small">Lüfter am Schrank (Dach, Türen, Boden). Lüftereinschübe im Schrank platzierst du im Rack Designer. Gesamt: <b>{fmtInt(cooling.fanAirflowM3h)} m³/h</b> bei {fmtInt(cooling.airflowM3h)} m³/h Luftbedarf.</p>
+          <table className="table compact">
+            <thead><tr><th>Position</th><th className="num">Anzahl</th><th className="num">m³/h je Lüfter</th><th /></tr></thead>
+            <tbody>
+              {fans.map((f, i) => (
+                <tr key={f.id}>
+                  <td>
+                    <select value={f.location} aria-label="Position" onChange={(e) => setFans(fans.map((x, j) => (j === i ? { ...x, location: e.target.value as FanLocation } : x)))}>
+                      {(Object.keys(FAN_LOCATION_LABELS) as FanLocation[]).map((k) => <option key={k} value={k}>{FAN_LOCATION_LABELS[k]}</option>)}
+                    </select>
+                  </td>
+                  <td className="num"><input className="cell-input short" type="number" min={1} max={12} value={f.count} aria-label="Anzahl" onChange={(e) => setFans(fans.map((x, j) => (j === i ? { ...x, count: Math.round(num(e.target.value, 1, 12)) } : x)))} /></td>
+                  <td className="num"><input className="cell-input short" type="number" min={10} max={2000} step={10} value={f.airflowM3h} aria-label="Volumenstrom je Lüfter" onChange={(e) => setFans(fans.map((x, j) => (j === i ? { ...x, airflowM3h: num(e.target.value, 10, 2000) } : x)))} /></td>
+                  <td className="actions"><button type="button" className="icon-btn danger" aria-label="Lüfter entfernen" onClick={() => setFans(fans.filter((_, j) => j !== i))}>✕</button></td>
+                </tr>
+              ))}
+              {fans.length === 0 && <tr><td colSpan={4} className="muted">Keine Schranklüfter konfiguriert.</td></tr>}
+            </tbody>
+          </table>
+          <div className="row end" style={{ marginTop: 10 }}>
+            <button type="button" className="btn" onClick={() => setFans([...fans, { id: crypto.randomUUID(), location: 'roof', count: 2, airflowM3h: 160 }])}>Lüfter hinzufügen</button>
+          </div>
+        </div>
+
+        <div className="card">
+          <h3>Temperaturverlauf bei Ausfall der Klimatisierung</h3>
+          <div className="row gap" style={{ justifyContent: 'flex-start', marginBottom: 6 }}>
+            <label className="field inline"><span>Raumvolumen (m³)</span><input className="cell-input short" type="number" min={5} max={5000} value={room} onChange={(e) => updateCooling(rack.id, { roomVolumeM3: num(e.target.value, 5, 5000) })} /></label>
+            <span className="small">
+              {toWarn === null ? `Bleibt 30 Minuten unter ${RECOMMENDED_MAX_C} °C.` : `Über ${RECOMMENDED_MAX_C} °C nach ca. ${toWarn} min`}
+              {toCrit !== null && `, über ${ALLOWABLE_MAX_C} °C nach ca. ${toCrit} min`}.
+            </span>
+          </div>
+          <LineChart
+            points={failure.map((p) => ({ t: p.minute, v: p.tempC }))} unit="°C" from={0} to={30} label="Raumtemperatur nach Ausfall der Kühlung"
+            formatX={(t) => `${t} min`} xTickValues={[0, 5, 10, 15, 20, 25, 30]}
+            thresholds={[{ value: RECOMMENDED_MAX_C, level: 'warn', label: `Empfehlung ${RECOMMENDED_MAX_C} °C` }, { value: ALLOWABLE_MAX_C, level: 'critical', label: `Zulässig ${ALLOWABLE_MAX_C} °C` }]}
+          />
+          <p className="muted small">Grobe Abschätzung: Die Wärmelast heizt Raumluft und Geräte auf, Wände und Decke nehmen einen Teil der Wärme auf. Lüftung und offene Türen sind nicht berücksichtigt. Planungshilfe, keine Messung.</p>
         </div>
       </div>
 

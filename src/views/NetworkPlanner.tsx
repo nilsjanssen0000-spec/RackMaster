@@ -1,6 +1,6 @@
 import type { FormEvent } from 'react'
-import { useMemo, useState } from 'react'
-import { addressConflicts, isValidIPv4, normalizeMac, parseVlanList, vlanMembers } from '../domain/cabling'
+import { Suspense, lazy, useMemo, useState } from 'react'
+import { addressConflicts, isValidIPv4, portUsage, portsFor, normalizeMac, parseVlanList, vlanMembers } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
 import { deviceName } from '../domain/rackLogic'
 import { ipReport, toCsv } from '../domain/reports'
@@ -8,7 +8,10 @@ import type { TopoNode } from '../domain/topology'
 import { LAYERS, NODE_H, NODE_W, buildTopology, subnets, unconnected } from '../domain/topology'
 import type { PlacedDevice, Rack } from '../domain/types'
 import { CABLE_TYPES } from '../domain/types'
+import { navigate } from '../lib/router'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
+
+const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 const LAYER_COLORS = ['#ff8c1a', '#4f7cff', '#9aa4b2', '#34c37a'] as const
 
@@ -160,6 +163,11 @@ export function NetworkPlanner() {
         </div>
 
         <div className="card net-side">
+          <div className="net-3d">
+            <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+              <RackScene rack={rack} lookup={lookup} selectedId={sel?.id ?? null} doorsOpen showSideWalls={false} errorDeviceIds={conflictIds} onSelect={(id) => setSelected(id && nodeById.has(id) ? id : null)} showCables />
+            </Suspense>
+          </div>
           {sel ? <NodePanel key={sel.id} rack={rack} node={sel} lookup={lookup} onClose={() => setSelected(null)} /> : (
             <div className="muted">
               <h2 style={{ color: 'var(--text)', marginBottom: 8 }}>Gerät auswählen</h2>
@@ -226,6 +234,8 @@ export function NetworkPlanner() {
 
 function NodePanel({ rack, node, lookup, onClose }: { rack: Rack; node: TopoNode; lookup: HardwareLookup; onClose: () => void }) {
   const setNetwork = useRackStore((s) => s.setNetwork)
+  const selectDevice = useRackStore((s) => s.selectDevice)
+  const used = portUsage(rack.cables ?? [])
   const net = node.device.network
   const [ip, setIp] = useState(net?.ipAddress ?? '')
   const [mac, setMac] = useState(net?.macAddress ?? '')
@@ -265,7 +275,25 @@ function NodePanel({ rack, node, lookup, onClose }: { rack: Rack; node: TopoNode
       <label className="field"><span>VLANs</span><input value={vlanText} placeholder="10, 20, 30-32" onChange={(e) => { setVlanText(e.target.value); setSaved(false) }} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
       {saved && <p className="text-ok" role="status">Gespeichert.</p>}
-      <div className="row gap end"><button type="submit" className="btn primary">Speichern</button></div>
+      <div className="row gap end">
+        <button type="button" className="btn" onClick={() => { selectDevice(node.id); navigate('designer') }}>Im Rack Designer zeigen</button>
+        <button type="submit" className="btn primary">Speichern</button>
+      </div>
+
+      <h3>Ports</h3>
+      <div className="port-grid net-ports">
+        {portsFor(node.hw, 'data').map((p) => {
+          const c = used.get(`${node.id}#${p}`)
+          const theirs = c ? (c.from.deviceId === node.id && c.from.port === p ? c.to : c.from) : null
+          return (
+            <span key={p} className={`port${c ? ' used' : ''}`} style={c ? { borderColor: c.color, boxShadow: `inset 0 -3px 0 ${c.color}` } : undefined}
+              title={c && theirs ? `Port ${p}: ${c.number} → ${other(rack.devices.find((d) => d.id === theirs.deviceId))} · ${theirs.port}${c.vlan !== undefined ? ` (VLAN ${c.vlan})` : ''}` : `Port ${p} frei`}>
+              {p}
+            </span>
+          )
+        })}
+      </div>
+      <p className="muted small">{links.length} von {node.hw?.networkPorts ?? 0} Ports belegt. Kabel und Patchfeld-Belegung bearbeitest du im Cable Manager.</p>
 
       <h3>Verbindungen ({links.length})</h3>
       {links.length === 0 ? <p className="muted">Keine Datenkabel an diesem Gerät.</p> : (

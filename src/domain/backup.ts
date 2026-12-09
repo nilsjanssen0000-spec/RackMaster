@@ -44,6 +44,16 @@ function checkRack(r: unknown, i: number): string | null {
       }
     }
   }
+  if (r.cooling !== undefined) {
+    if (!isObj(r.cooling)) return `${where}: Kühlungsdaten sind ungültig.`
+    const fans = r.cooling.fans
+    if (fans !== undefined && (!Array.isArray(fans) || fans.some((f) => !isObj(f) || !isStr(f.location) || !isNum(f.count) || !isNum(f.airflowM3h)))) {
+      return `${where}: Lüfterangaben sind ungültig.`
+    }
+  }
+  if (r.power.circuits !== undefined && (!Array.isArray(r.power.circuits) || r.power.circuits.some((c) => !isObj(c)))) {
+    return `${where}: Stromkreise sind ungültig.`
+  }
   if (r.readings !== undefined) {
     if (!Array.isArray(r.readings)) return `${where}: Messwerte sind ungültig.`
     for (const [j, m] of r.readings.entries()) {
@@ -74,6 +84,7 @@ function checkHardware(h: unknown, i: number): string | null {
     if (!isNum(h[k]) || (h[k] as number) < 0) return `${where}: ${k} ist ungültig.`
   }
   if (isStr(h.imageUrl) && !/^(data:image\/|https:\/\/)/.test(h.imageUrl)) return `${where}: Produktbild muss eine Bilddatei oder https-Adresse sein.`
+  if (isStr(h.modelUrl) && !/^(data:model\/gltf-binary;|https:\/\/)/.test(h.modelUrl)) return `${where}: 3D-Modell muss eine GLB-Datei oder https-Adresse sein.`
   return null
 }
 

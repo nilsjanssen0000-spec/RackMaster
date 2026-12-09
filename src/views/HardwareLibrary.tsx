@@ -8,6 +8,7 @@ import { fmt1, fmtEur, fmtInt } from '../lib/format'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 const MAX_IMAGE_BYTES = 300 * 1024
+const MAX_MODEL_BYTES = 1.5 * 1024 * 1024
 
 const EMPTY: HardwareModel = {
   id: '',
@@ -153,6 +154,17 @@ function HardwareForm({ initial, onSave, onCancel }: {
     reader.readAsDataURL(file)
   }
 
+  const onModel = async (file: File | undefined) => {
+    if (!file) return
+    if (!/\.glb$/i.test(file.name)) return setError('Bitte eine GLB-Datei wählen (glTF binär).')
+    if (file.size > MAX_MODEL_BYTES) return setError('Das 3D-Modell ist größer als 1,5 MB. Bitte vereinfachen oder als https-Adresse angeben.')
+    const head = new Uint8Array(await file.slice(0, 4).arrayBuffer())
+    if (String.fromCharCode(...head) !== 'glTF') return setError('Die Datei ist kein gültiges GLB-Modell.')
+    const reader = new FileReader()
+    reader.onload = () => { set('modelUrl', String(reader.result).replace(/^data:[^;]*;/, 'data:model/gltf-binary;')); setError(null) }
+    reader.readAsDataURL(file)
+  }
+
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onCancel() }}>
       <form
@@ -202,7 +214,16 @@ function HardwareForm({ initial, onSave, onCancel }: {
             <input type="file" accept="image/*" onChange={(e) => onImage(e.target.files?.[0])} />
             {hw.imageUrl && <img className="preview" src={hw.imageUrl} alt="Vorschau Produktbild" />}
           </label>
-          <label className="field"><span>3D-Modell (URL, Import folgt)</span><input type="url" value={hw.modelUrl ?? ''} placeholder="https://…/modell.glb" onChange={(e) => set('modelUrl', e.target.value || undefined)} /></label>
+          <div className="field">
+            <span>3D-Modell (GLB, max. 1,5 MB, oder https-Adresse)</span>
+            <input type="file" accept=".glb,model/gltf-binary" aria-label="3D-Modell hochladen" onChange={(e) => onModel(e.target.files?.[0])} />
+            {hw.modelUrl?.startsWith('data:') ? (
+              <span className="tiny">GLB importiert ({Math.round((hw.modelUrl.length * 0.75) / 1024)} KB) <button type="button" className="link-btn" onClick={() => set('modelUrl', undefined)}>entfernen</button></span>
+            ) : (
+              <input type="url" value={hw.modelUrl ?? ''} placeholder="https://…/modell.glb" aria-label="3D-Modell-Adresse" onChange={(e) => set('modelUrl', e.target.value || undefined)} />
+            )}
+            <span className="tiny muted">Wird im Rack Designer auf Höhe, Breite und Tiefe des Geräts eingepasst.</span>
+          </div>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}
         <div className="row gap end">

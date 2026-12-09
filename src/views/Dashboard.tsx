@@ -1,5 +1,7 @@
 import { Icon } from '../components/Icon'
+import { latest, rackLevel } from '../domain/monitoring'
 import { computePower, computeStats, validateRack } from '../domain/rackLogic'
+import { StatusPill } from './Monitoring'
 import { fmtEur, fmtInt, fmt1 } from '../lib/format'
 import { navigate } from '../lib/router'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
@@ -87,6 +89,8 @@ export function Dashboard() {
                   <div><dt>Gewicht</dt><dd>{fmt1(stats.weightKg)} kg</dd></div>
                   <div><dt>Geräte</dt><dd>{stats.deviceCount}</dd></div>
                   <div><dt>Wert</dt><dd>{fmtEur(stats.priceEur)}</dd></div>
+                  <div><dt>Zuluft (Messung)</dt><dd>{(() => { const m = latest(r.readings ?? [], 'inletC'); return m ? `${fmt1(m.inletC!)} °C` : '–' })()}</dd></div>
+                  <div><dt>Monitoring</dt><dd><StatusPill level={rackLevel(r.readings ?? [], power.capacityW, r.power.warnThresholdPct)} /></dd></div>
                 </dl>
                 <footer className="row gap">
                   <button type="button" className="btn primary" onClick={() => open(r.id)}>Im Designer öffnen</button>

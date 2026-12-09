@@ -1,4 +1,5 @@
 import { Sidebar } from './components/Sidebar'
+import { READONLY_REASON, isReadonly, useRackStore } from './store/useRackStore'
 import { NAV } from './lib/nav'
 import { useView } from './lib/router'
 import { CableManager } from './views/CableManager'
@@ -18,10 +19,14 @@ import { Settings } from './views/Settings'
 
 export default function App() {
   const view = useView()
+  const readonly = useRackStore(isReadonly)
+  const toast = useRackStore((s) => s.blockedAt !== null)
   return (
     <div className="app">
       <Sidebar current={view} />
-      <main className="workspace">
+      <main className={`workspace${readonly ? ' readonly' : ''}`}>
+        {readonly && <div className="readonly-banner no-print" role="status">Ansichtsmodus: Du bist als Betrachter angemeldet, Änderungen sind gesperrt.</div>}
+        {toast && <div className="toast floating error no-print" role="alert">{READONLY_REASON}</div>}
         {view === 'dashboard' && <Dashboard />}
         {view === 'designer' && <RackDesigner />}
         {view === 'rack-library' && <RackLibrary />}
