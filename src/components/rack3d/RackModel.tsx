@@ -10,7 +10,7 @@ import { U_MM } from '../../domain/types'
 import { mm, rackDimensions } from './geometry'
 import { Cables3D } from './Cables3D'
 import { ImportedModel } from './ImportedModel'
-import { faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
+import { faceGlowTexture, faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
 
 
 const FRAME_COLOR = '#2a2d33'
@@ -119,6 +119,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   heatColor?: string
 }) {
   const tex = useMemo(() => faceTexture(hw), [hw])
+  const glowTex = useMemo(() => faceGlowTexture(hw), [hw])
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
     onSelect(device.id)
@@ -175,7 +176,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
         <meshStandardMaterial attach="material-1" color={hw.color} />
         <meshStandardMaterial attach="material-2" color={hw.color} />
         <meshStandardMaterial attach="material-3" color={hw.color} />
-        <meshStandardMaterial attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#000')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 0} />
+        <meshStandardMaterial attach="material-4" map={tex} color={heatColor ?? '#ffffff'} metalness={0.15} roughness={0.6} emissiveMap={heatColor || selected || hasError ? null : glowTex} emissive={heatColor ?? (selected ? '#2f6bff' : hasError ? '#ff3b3b' : '#ffffff')} emissiveIntensity={heatColor ? 0.35 : selected ? 0.12 : hasError ? 0.2 : 1.1} />
         <meshStandardMaterial attach="material-5" color={hw.color} />
         {selected && <Edges color="#5b8cff" lineWidth={2} />}
       </mesh>

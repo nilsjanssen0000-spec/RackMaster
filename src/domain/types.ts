@@ -133,10 +133,24 @@ export interface HardwareModel {
   mountType: MountType
   /** Produktbild als Data-URL oder https-URL */
   imageUrl?: string
-  /** Verweis auf ein 3D-Modell (Import folgt in einer späteren Version) */
+  /** Importiertes 3D-Modell (GLB als Data-URL) oder https-Adresse */
   modelUrl?: string
   /** true für vom Benutzer angelegte Komponenten */
   custom?: boolean
+  /** Angaben für die Frontansicht im 3D-Modell (optional, sonst aus Typ und Anschlüssen abgeleitet) */
+  face?: FaceSpec
+}
+
+/** Details der Frontblende für die 3D-Darstellung */
+export interface FaceSpec {
+  /** Anzahl Laufwerksschächte vorn */
+  bays?: number
+  /** 2,5-Zoll (sff) oder 3,5-Zoll (lff) */
+  bayFormat?: 'sff' | 'lff'
+  /** SFP-/QSFP-Ports (rechts neben den RJ45-Ports) */
+  sfp?: number
+  /** Display vorn (USV, PDU, Firewall) */
+  display?: boolean
 }
 
 export type InventoryStatus = 'planned' | 'ordered' | 'installed' | 'defective' | 'retired'
