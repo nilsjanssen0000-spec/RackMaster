@@ -257,14 +257,16 @@ export function demoRack(): Rack {
   return rack
 }
 
-/** Raumansicht im Rack Designer: modellierter Wohnraum, Schrank an der Wand */
+/** Raumansicht im Rack Designer: modelliertes Studio, Schrank in einer Wandnische */
 export interface RoomSettings {
   enabled: boolean
-  /** seitliche Verschiebung des Schranks entlang der Wand in Metern */
+  /** veraltet (frühere Wohnraum-Ansicht), wird nicht mehr verwendet */
   wallOffset: number
+  /** Nische links oder rechts vom Pflanzenbild */
+  niche?: 'left' | 'right'
 }
 
-export const DEFAULT_ROOM: RoomSettings = { enabled: false, wallOffset: 0 }
+export const DEFAULT_ROOM: RoomSettings = { enabled: false, wallOffset: 0, niche: 'left' }
 
 const touch = (r: Rack): Rack => ({ ...r, updatedAt: now() })
 
@@ -287,7 +289,7 @@ export const useRackStore = create<RackState>()(
         companyName: '',
         blockedAt: null,
         room: { ...DEFAULT_ROOM },
-        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, ...patch } })),
+        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', ...patch } })),
         resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled } })),
 
         saveUser: (user) => {

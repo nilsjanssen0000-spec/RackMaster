@@ -7,7 +7,7 @@ export function RoomControls() {
   const setRoom = useRackStore((s) => s.setRoom)
   const resetRoom = useRackStore((s) => s.resetRoom)
   const [open, setOpen] = useState(false)
-  const offset = room.wallOffset ?? 0
+  const niche = room.niche ?? 'left'
   return (
     <div className={`room-controls glass${open ? '' : ' collapsed'}`}>
       <button type="button" className="room-controls-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
@@ -16,14 +16,14 @@ export function RoomControls() {
       </button>
       {open && (
         <div className="room-controls-body">
-          <label className="slider">
-            <span>Position an der Wand<output>{offset > 0 ? '+' : ''}{offset.toFixed(2).replace('.', ',')} m</output></span>
-            <input type="range" min={-1.6} max={0.6} step={0.01} value={offset} onChange={(e) => setRoom({ wallOffset: Number(e.target.value) })} />
-          </label>
+          <div className="segmented small" role="group" aria-label="Wandnische">
+            <button type="button" className={niche === 'left' ? 'active' : ''} aria-pressed={niche === 'left'} onClick={() => setRoom({ niche: 'left' })}>Nische links</button>
+            <button type="button" className={niche === 'right' ? 'active' : ''} aria-pressed={niche === 'right'} onClick={() => setRoom({ niche: 'right' })}>Nische rechts</button>
+          </div>
           <div className="room-actions">
             <button type="button" className="btn small ghost" onClick={resetRoom}>Zurücksetzen</button>
           </div>
-          <p className="hint">Freistehende Schränke stehen an der Wand, Wandschränke (Montage „Wandmontage“) hängen dort. Mit der Maus drehen und zoomen.</p>
+          <p className="hint">Der Schrank steht in der Wandnische links oder rechts vom Pflanzenbild, Wandschränke hängen dort. Mit der Maus drehen und zoomen.</p>
         </div>
       )}
     </div>
