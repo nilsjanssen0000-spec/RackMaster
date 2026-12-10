@@ -1,6 +1,6 @@
 import { ContactShadows, MeshReflectorMaterial, OrbitControls, RoundedBox } from '@react-three/drei'
-import { Canvas } from '@react-three/fiber'
-import { useMemo } from 'react'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { RoomSettings } from '../../store/useRackStore'
 import type { RackModelProps } from './RackModel'
@@ -16,10 +16,10 @@ import { rackDimensions } from './geometry'
  * sind zwei Wandnischen bis z = 0; in einer davon steht bzw. hängt der Schrank.
  * Die linke Wand (x = X0) trägt die Holzlamellen, rechts (x = X1) ist die Glasfront zum Garten.
  */
-const ROOM_H = 3.2
-const X0 = -6.5
-const X1 = 6.5
-const ROOM_LEN = 9
+const ROOM_H = 6.4
+const X0 = -10
+const X1 = 10
+const ROOM_LEN = 16
 
 const WALL = '#d8d0c6'
 const SLAT = '#2a211b'
@@ -27,6 +27,10 @@ const WALNUT = '#3b2a20'
 const RED = '#ff2a3a'
 const WARM = '#ffb066'
 const CEIL = '#221e1b'
+/** Höhe der Traversen (abgehängt von der hohen Hallendecke) */
+const TRUSS_Y = 4.4
+/** Augenhöhe im Laufmodus */
+export const EYE_H = 1.65
 
 /** deterministischer Zufall, damit Pflanzen und Garten bei jedem Rendern gleich aussehen */
 function seeded(seed: number) {
@@ -154,6 +158,58 @@ function useScreenTextures() {
     })
     return { wave, code, chart }
   }, [])
+}
+
+/** Eichendielen, rustikal, graubraun (lange Dielen in z-Richtung); eine Kachel = 4 × 4 m */
+function useOakFloorTexture(size: [number, number]) {
+  return useMemo(() => {
+    const N = 2048
+    const tex = canvasTex(N, N, (g) => {
+      const rnd = seeded(2024)
+      const cols = 20 // Dielenbreite 20 cm
+      const pw = N / cols
+      const tones = ['#55504a', '#4b4641', '#5d5650', '#433e3a', '#5a534b', '#504a44', '#635b53']
+      for (let c = 0; c < cols; c++) {
+        let y = -rnd() * N * 0.5
+        while (y < N) {
+          const len = N * (0.42 + rnd() * 0.25)
+          const x = c * pw
+          g.fillStyle = tones[Math.floor(rnd() * tones.length)]
+          g.fillRect(x, y, pw, len)
+          // Maserung: feine, leicht wellige Längslinien
+          for (let k = 0; k < 26; k++) {
+            const gx = x + rnd() * pw
+            const dark = rnd() > 0.45
+            g.strokeStyle = dark ? `rgba(30,22,16,${0.12 + rnd() * 0.25})` : `rgba(190,170,150,${0.05 + rnd() * 0.1})`
+            g.lineWidth = 0.6 + rnd() * 1.6
+            g.beginPath()
+            g.moveTo(gx, y)
+            const ph = rnd() * 6
+            for (let t = 0; t <= len; t += 24) g.lineTo(gx + Math.sin(t * 0.01 + ph) * 3 + Math.sin(t * 0.045 + ph) * 1.2, y + t)
+            g.stroke()
+          }
+          // Äste und Risse (rustikal)
+          if (rnd() > 0.55) {
+            const kx = x + pw * (0.25 + rnd() * 0.5)
+            const ky = y + len * rnd()
+            g.fillStyle = 'rgba(28,20,14,.7)'
+            g.beginPath(); g.ellipse(kx, ky, 3 + rnd() * 5, 7 + rnd() * 12, 0, 0, Math.PI * 2); g.fill()
+            g.strokeStyle = 'rgba(28,20,14,.35)'; g.lineWidth = 1
+            for (let r = 1; r < 4; r++) { g.beginPath(); g.ellipse(kx, ky, (3 + r * 4), (9 + r * 9), 0, 0, Math.PI * 2); g.stroke() }
+          }
+          if (rnd() > 0.7) { g.fillStyle = 'rgba(25,18,12,.5)'; g.fillRect(x + rnd() * pw, y + rnd() * len, 1.5, 40 + rnd() * 120) }
+          // Fugen
+          g.fillStyle = 'rgba(20,14,10,.85)'
+          g.fillRect(x, y, pw, 2)
+          g.fillRect(x, y, 2, len)
+          y += len
+        }
+      }
+    })
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping
+    tex.repeat.set(size[0] / 4, size[1] / 4)
+    return tex
+  }, [size])
 }
 
 /** leicht strukturierter Putz */
@@ -405,11 +461,11 @@ function Lounge({ position, rotation = 0 }: { position: [number, number, number]
 
 /** Traverse an der Decke mit Moving Heads */
 function Truss({ x, z0, z1, heads }: { x: number; z0: number; z1: number; heads: number }) {
-  const y = ROOM_H - 0.42
+  const y = TRUSS_Y
   const len = z1 - z0
   return (
     <group>
-      {[z0 + 0.3, z1 - 0.3].map((z) => <Box shadow={false} key={z} position={[x, (ROOM_H + y) / 2, z]} size={[0.03, ROOM_H - y, 0.03]} color="#111" metalness={0.8} roughness={0.3} />)}
+      {[z0 + 0.3, (z0 + z1) / 2, z1 - 0.3].map((z) => <Box shadow={false} key={z} position={[x, (ROOM_H + y) / 2, z]} size={[0.03, ROOM_H - y, 0.03]} color="#111" metalness={0.8} roughness={0.3} />)}
       {[-0.05, 0.05].map((dx) => [-0.05, 0.05].map((dy) => (
         <mesh key={`${dx}${dy}`} position={[x + dx, y + dy, (z0 + z1) / 2]} rotation={[Math.PI / 2, 0, 0]}>
           <cylinderGeometry args={[0.014, 0.014, len, 8]} />
@@ -561,11 +617,45 @@ function Spot({ position, target, angle, intensity, distance, color }: { positio
 
 interface Niche { x: number; w: number; h: number }
 
+interface DeskPlace { pos: [number, number, number]; rot: number; width: number }
+
+/** Möblierung abhängig von der Nischentiefe (auch für die Kollision im Laufmodus) */
+function studioLayout(nd: number) {
+  const zFront = nd + ROOM_LEN
+  const desks: DeskPlace[] = [
+    { pos: [X0 + 0.55, 0, nd + 3.2], rot: Math.PI / 2, width: 2.8 },
+    { pos: [X1 - 0.9, 0, nd + 3.0], rot: -Math.PI / 2, width: 2.4 },
+    // zusätzlicher Arbeitsplatz an der bisher leeren Rückseite
+    { pos: [-3.2, 0, zFront - 0.55], rot: Math.PI, width: 3.0 },
+  ]
+  const lounge = { pos: [X1 - 3.0, 0, nd + 10.5] as [number, number, number], rot: -0.5 }
+  return { zFront, desks, lounge }
+}
+
+/** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
+export type Rect2 = [number, number, number, number]
+function studioObstacles(nd: number): Rect2[] {
+  const { desks, lounge } = studioLayout(nd)
+  const out: Rect2[] = desks.map((d) => {
+    // Tisch (Breite × 0,8 m) plus Stuhl davor (bis 1,1 m)
+    const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 1.1], [d.width / 2, 1.1]].map(([x, z]) => [
+      d.pos[0] + x * Math.cos(d.rot) + z * Math.sin(d.rot),
+      d.pos[2] - x * Math.sin(d.rot) + z * Math.cos(d.rot),
+    ])
+    return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]
+  })
+  out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
+  return out
+}
+
 function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNiche: number }) {
+  const layout = studioLayout(nd)
+  const floorSize = useMemo(() => [X1 - X0, nd + ROOM_LEN] as [number, number], [nd])
+  const oak = useOakFloorTexture(floorSize)
   const art = usePlantArtTexture()
   const screens = useScreenTextures()
   const wallTex = useNoiseTexture(WALL, 0.025, 4)
-  const zFront = nd + ROOM_LEN
+  const zFront = layout.zFront
   const zMid = (nd + zFront) / 2
   // Stirnwand: Segmente zwischen den Nischen, Stürze über den Nischen
   const sorted = [...niches].sort((a, b) => a.x - b.x)
@@ -578,24 +668,25 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
   segs.push([x, X1])
   const slatXs = Array.from({ length: Math.floor(ROOM_LEN / 0.1) }, (_, i) => nd + 0.05 + i * 0.1)
   const downlights: [number, number][] = []
-  for (let dx = X0 + 1.2; dx < X1 - 0.6; dx += 2.2) for (let dz = nd + 1.2; dz < zFront - 0.5; dz += 2.4) downlights.push([dx, dz])
+  for (let dx = X0 + 1.5; dx < X1 - 0.6; dx += 2.5) for (let dz = nd + 1.5; dz < zFront - 0.5; dz += 2.5) downlights.push([dx, dz])
   return (
     <group>
-      {/* glänzender Boden mit Spiegelung */}
+      {/* Eichendielen, rustikal, mit leichtem Glanz */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (zFront) / 2]} receiveShadow>
         <planeGeometry args={[X1 - X0, zFront]} />
         <MeshReflectorMaterial
-          blur={[400, 120]}
+          map={oak}
+          blur={[500, 200]}
           resolution={1024}
           mixBlur={1}
-          mixStrength={3}
-          mirror={0.75}
-          roughness={0.55}
-          depthScale={0.8}
+          mixStrength={0.9}
+          mirror={0.3}
+          roughness={0.7}
+          depthScale={0.6}
           minDepthThreshold={0.4}
           maxDepthThreshold={1.3}
-          color="#6a645d"
-          metalness={0.3}
+          color="#ffffff"
+          metalness={0.05}
         />
       </mesh>
       {/* Decke mit Downlights und roter LED-Kante */}
@@ -610,8 +701,8 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
         </mesh>
       ))}
       {/* Lichtkegel einiger Downlights auf dem Boden */}
-      {[[-2.2, nd + 3], [2.2, nd + 3], [-2.2, nd + 6], [2.2, nd + 6], [X0 + 1.6, nd + 2.6], [X1 - 1.6, nd + 2.4]].map(([dx, dz], i) => (
-        <Spot key={i} position={[dx, ROOM_H - 0.05, dz]} target={[dx, 0, dz]} angle={0.55} intensity={9} distance={5} color="#ffe4c4" />
+      {[[-3.5, nd + 3.5], [3.5, nd + 3.5], [-3.5, nd + 8.5], [3.5, nd + 8.5], [X0 + 1.6, nd + 3.2], [X1 - 1.6, nd + 3], [-3.2, zFront - 1.5], [3.5, nd + 13], [X1 - 3, nd + 10.5]].map(([dx, dz], i) => (
+        <Spot key={i} position={[dx, ROOM_H - 0.05, dz]} target={[dx, 0, dz]} angle={0.32} intensity={40} distance={9} color="#ffe4c4" />
       ))}
       {/* abgehängte Deckenkante an Stirn- und Lamellenwand, darunter rote LED */}
       <Box position={[0, ROOM_H - 0.12, nd + 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
@@ -628,6 +719,9 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
           <meshStandardMaterial map={wallTex} roughness={0.85} />
         </mesh>
       ))}
+      {/* umlaufende Lichtfuge in 3,4 m Höhe gliedert die hohe Hallenwand */}
+      <Strip position={[0, 3.4, nd + 0.012]} size={[X1 - X0, 0.025, 0.01]} intensity={2.2} />
+      <Strip position={[0, 3.4, nd + ROOM_LEN - 0.012]} size={[X1 - X0, 0.025, 0.01]} intensity={2.2} />
       {/* Lichtfuge unten an der Wand */}
       {segs.map(([a, b], i) => b - a > 0.01 && <Strip key={`f${i}`} position={[(a + b) / 2, 0.04, nd + 0.012]} size={[b - a, 0.02, 0.01]} intensity={3} />)}
       {sorted.map((n, i) => (
@@ -651,14 +745,14 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
         </group>
       ))}
       {/* Pflanzenbild mit Rahmen und Bildbeleuchtung */}
-      <group position={[0, 1.65, nd]}>
+      <group position={[0, 1.75, nd]}>
         <Box position={[0, 0, 0.025]} size={[2.36, 1.32, 0.05]} color="#15110e" />
         <mesh position={[0, 0, 0.052]}>
           <planeGeometry args={[2.24, 1.2]} />
           <meshStandardMaterial map={art} roughness={0.9} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} />
         </mesh>
       </group>
-      <Spot position={[0, ROOM_H - 0.3, nd + 1.6]} target={[0, 1.6, nd]} angle={0.42} intensity={18} distance={6} color="#fff0dc" />
+      <Spot position={[0, TRUSS_Y - 0.2, nd + 1.8]} target={[0, 1.75, nd]} angle={0.42} intensity={22} distance={7} color="#fff0dc" />
 
       {/* linke Wand: dunkle Holzlamellen mit Regalen */}
       <mesh position={[X0 - 0.01, ROOM_H / 2, zMid]} rotation={[0, Math.PI / 2, 0]}>
@@ -668,14 +762,14 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
       {slatXs.map((z, i) => <Box key={i} position={[X0 + 0.03, ROOM_H / 2, z]} size={[0.05, ROOM_H, 0.055]} color={i % 7 === 3 ? '#33281f' : SLAT} roughness={0.65} />)}
       {[1.55, 2.15].map((y, k) => (
         <group key={y}>
-          <Box position={[X0 + 0.22, y, nd + 2.2 + k * 0.3]} size={[0.34, 0.04, 1.6]} color={WALNUT} />
-          <Strip position={[X0 + 0.3, y - 0.025, nd + 2.2 + k * 0.3]} size={[0.01, 0.006, 1.55]} intensity={3} />
-          <Hanging position={[X0 + 0.22, y + 0.02, nd + 1.7 + k * 0.9]} />
-          <Box position={[X0 + 0.2, y + 0.1, nd + 2.6]} size={[0.16, 0.16, 0.16]} color="#2a2522" />
+          <Box position={[X0 + 0.22, y, nd + 2.8 + k * 0.3]} size={[0.34, 0.04, 1.6]} color={WALNUT} />
+          <Strip position={[X0 + 0.3, y - 0.025, nd + 2.8 + k * 0.3]} size={[0.01, 0.006, 1.55]} intensity={3} />
+          <Hanging position={[X0 + 0.22, y + 0.02, nd + 2.3 + k * 0.9]} />
+          <Box position={[X0 + 0.2, y + 0.1, nd + 3.2]} size={[0.16, 0.16, 0.16]} color="#2a2522" />
         </group>
       ))}
-      <Desk position={[X0 + 0.55, 0, nd + 2.6]} rotation={Math.PI / 2} screens={[screens.code, screens.wave, screens.chart]} seed={1} width={2.8} />
-      <mesh position={[X0 + 1.6, 0.006, nd + 2.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <Desk position={layout.desks[0].pos} rotation={layout.desks[0].rot} screens={[screens.code, screens.wave, screens.chart]} seed={1} width={layout.desks[0].width} />
+      <mesh position={[X0 + 1.6, 0.006, nd + 3.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[2.0, 3.0]} />
         <meshStandardMaterial color="#3a3835" roughness={1} />
       </mesh>
@@ -692,43 +786,178 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
         <planeGeometry args={[ROOM_LEN, ROOM_H]} />
         <meshPhysicalMaterial color="#9fb6c4" transparent opacity={0.08} roughness={0.02} metalness={0} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
-      <Desk position={[X1 - 0.9, 0, nd + 2.4]} rotation={-Math.PI / 2} screens={[screens.wave, screens.code]} seed={2} width={2.2} />
+      <Desk position={layout.desks[1].pos} rotation={layout.desks[1].rot} screens={[screens.wave, screens.code]} seed={2} width={layout.desks[1].width} />
 
-      <Lounge position={[X1 - 2.0, 0, nd + 6.4]} rotation={-0.5} />
-      <Truss x={-1.2} z0={nd + 0.8} z1={nd + 6.2} heads={5} />
-      <Truss x={2.6} z0={nd + 0.8} z1={nd + 6.2} heads={5} />
+      {/* Rückseite (bisher leer): Putzwand mit Lichtfuge, roter LED-Kante und drittem Arbeitsplatz */}
+      <mesh position={[0, ROOM_H / 2, zFront + 0.01]} rotation={[0, Math.PI, 0]} receiveShadow>
+        <planeGeometry args={[X1 - X0, ROOM_H]} />
+        <meshStandardMaterial map={wallTex} roughness={0.85} />
+      </mesh>
+      <Strip position={[0, 0.04, zFront - 0.012]} size={[X1 - X0, 0.02, 0.01]} intensity={3} />
+      <Box position={[0, ROOM_H - 0.12, zFront - 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
+      <Strip position={[0, ROOM_H - 0.245, zFront - 0.6]} size={[X1 - X0, 0.012, 0.012]} color={RED} intensity={5} />
+      <Desk position={layout.desks[2].pos} rotation={layout.desks[2].rot} screens={[screens.chart, screens.code, screens.wave]} seed={3} width={layout.desks[2].width} />
+      <mesh position={[-3.2, 0.006, zFront - 1.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+        <planeGeometry args={[3.4, 2.2]} />
+        <meshStandardMaterial color="#3a3835" roughness={1} />
+      </mesh>
+      {[2.0, 2.7].map((y) => (
+        <group key={y}>
+          <Box position={[-3.2, y, zFront - 0.17]} size={[2.6, 0.04, 0.3]} color={WALNUT} />
+          <Strip position={[-3.2, y - 0.025, zFront - 0.25]} size={[2.55, 0.006, 0.01]} intensity={3} />
+          <mesh position={[-4.1 + (y - 2) * 2.4, y + 0.14, zFront - 0.17]}>
+            <cylinderGeometry args={[0.06, 0.08, 0.24, 20]} />
+            <meshStandardMaterial color="#d8d2c8" roughness={0.4} />
+          </mesh>
+          <Box position={[-2.4, y + 0.1, zFront - 0.17]} size={[0.3, 0.16, 0.2]} color="#2a2522" />
+        </group>
+      ))}
+      <Plant position={[-5.2, 0, zFront - 0.5]} height={1.6} seed={12} />
+      <Plant position={[-1.2, 0, zFront - 0.5]} height={1.3} seed={14} />
+      <group position={[3.5, 2.0, zFront]} rotation={[0, Math.PI, 0]}>
+        <Box position={[0, 0, 0.025]} size={[3.0, 1.7, 0.05]} color="#15110e" />
+        <mesh position={[0, 0, 0.052]}>
+          <planeGeometry args={[2.88, 1.58]} />
+          <meshStandardMaterial map={art} roughness={0.9} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} />
+        </mesh>
+      </group>
+
+      <Lounge position={layout.lounge.pos} rotation={layout.lounge.rot} />
+      <Truss x={-2.2} z0={nd + 1} z1={nd + 13} heads={8} />
+      <Truss x={3.2} z0={nd + 1} z1={nd + 13} heads={8} />
       <Garden z0={nd} z1={zFront} />
     </group>
   )
 }
 
-export function RoomScene({ room, ...props }: RackModelProps & { room: RoomSettings }) {
+const R_BODY = 0.3
+
+/** Begrenzung des begehbaren Raums (Innenseite der Wände) */
+function roomBounds(nd: number) {
+  return { x0: X0 + 0.15, x1: X1 - 0.15, z0: nd, z1: nd + ROOM_LEN }
+}
+
+/** Kamera bleibt beim Drehen/Zoomen im Raum */
+function KeepInside({ nd }: { nd: number }) {
+  const b = roomBounds(nd)
+  useFrame((state) => {
+    const p = state.camera.position
+    p.x = THREE.MathUtils.clamp(p.x, b.x0 + 0.1, b.x1 - 0.1)
+    p.z = THREE.MathUtils.clamp(p.z, b.z0 + 0.1, b.z1 - 0.1)
+    p.y = THREE.MathUtils.clamp(p.y, 0.3, ROOM_H - 0.3)
+  })
+  return null
+}
+
+/** Laufmodus: WASD/Pfeiltasten laufen, Maus ziehen zum Umsehen, Shift schneller. Wände und Möbel sind Hindernisse. */
+function WalkControls({ nd, obstacles }: { nd: number; obstacles: Rect2[] }) {
+  const get = useThree((st) => st.get)
+  const keys = useRef<Record<string, boolean>>({})
+  const look = useRef({ yaw: 0, pitch: 0 })
+  useEffect(() => {
+    // Blickrichtung der bisherigen Kamera übernehmen, auf Augenhöhe gehen
+    const { camera, gl } = get()
+    const dir = new THREE.Vector3()
+    camera.getWorldDirection(dir)
+    look.current = { yaw: Math.atan2(-dir.x, -dir.z), pitch: 0 }
+    const isField = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)
+    const down = (e: KeyboardEvent) => {
+      if (isField(e.target)) return
+      keys.current[e.code] = true
+      if (/^(Arrow|Space)/.test(e.code)) e.preventDefault()
+    }
+    const up = (e: KeyboardEvent) => { keys.current[e.code] = false }
+    const blur = () => { keys.current = {} }
+    let drag: { x: number; y: number } | null = null
+    const el = gl.domElement
+    const pd = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY } }
+    const pm = (e: PointerEvent) => {
+      if (!drag) return
+      look.current.yaw -= (e.clientX - drag.x) * 0.004
+      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch - (e.clientY - drag.y) * 0.004, -1.2, 1.2)
+      drag = { x: e.clientX, y: e.clientY }
+    }
+    const pu = () => { drag = null }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    el.addEventListener('pointerdown', pd)
+    window.addEventListener('pointermove', pm)
+    window.addEventListener('pointerup', pu)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', blur)
+      el.removeEventListener('pointerdown', pd)
+      window.removeEventListener('pointermove', pm)
+      window.removeEventListener('pointerup', pu)
+    }
+  }, [get])
+
+  const b = roomBounds(nd)
+  const blocked = (x: number, z: number) =>
+    x < b.x0 + R_BODY || x > b.x1 - R_BODY || z < b.z0 + R_BODY || z > b.z1 - R_BODY ||
+    obstacles.some(([ax, bx, az, bz]) => x > ax - R_BODY && x < bx + R_BODY && z > az - R_BODY && z < bz + R_BODY)
+
+  useFrame((state, dt) => {
+    const camera = state.camera
+    const k = keys.current
+    const l = look.current
+    if (k.ArrowLeft || k.KeyQ) l.yaw += dt * 1.8
+    if (k.ArrowRight || k.KeyE) l.yaw -= dt * 1.8
+    const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0)
+    const r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)
+    const p = camera.position
+    if (f || r) {
+      const speed = (k.ShiftLeft || k.ShiftRight ? 4.5 : 2.2) * Math.min(dt, 0.05)
+      const len = Math.hypot(f, r)
+      const fx = -Math.sin(l.yaw), fz = -Math.cos(l.yaw)
+      const dx = ((fx * f + -fz * r) / len) * speed
+      const dz = ((fz * f + fx * r) / len) * speed
+      // getrennt pro Achse, damit man an Hindernissen entlanggleitet
+      if (!blocked(p.x + dx, p.z)) p.x += dx
+      if (!blocked(p.x, p.z + dz)) p.z += dz
+    }
+    // aus einem Hindernis heraus (z. B. beim Umschalten) in die Raummitte schieben
+    if (blocked(p.x, p.z)) {
+      p.x = THREE.MathUtils.clamp(p.x, b.x0 + R_BODY + 0.01, b.x1 - R_BODY - 0.01)
+      p.z = THREE.MathUtils.clamp(p.z, b.z0 + R_BODY + 0.01, b.z1 - R_BODY - 0.01)
+      if (blocked(p.x, p.z)) { p.x = 0; p.z = nd + 6 }
+    }
+    p.y = THREE.MathUtils.damp(p.y, EYE_H, 8, dt)
+    camera.rotation.set(l.pitch, l.yaw, 0, 'YXZ')
+  })
+  return null
+}
+
+export function RoomScene({ room, walk = false, ...props }: RackModelProps & { room: RoomSettings; walk?: boolean }) {
   const { W, D, H, lift } = rackDimensions(props.rack)
   const nd = Math.max(0.55, D + 0.12)
   const nw = Math.max(0.95, W + 0.4)
   // sehr hohe Wandschränke so weit absenken, dass sie in die Nische passen
-  const dropY = lift > 0.2 ? Math.max(-lift + 0.05, Math.min(0, ROOM_H - 0.6 - (lift + H))) : 0
+  const dropY = lift > 0.2 ? Math.max(-lift + 0.05, Math.min(0, 3.0 - (lift + H))) : 0
   const top = lift + dropY + H
-  const nh = Math.min(ROOM_H - 0.35, Math.max(2.3, top + 0.25))
+  const nh = Math.min(ROOM_H - 0.35, Math.max(2.4, top + 0.3))
   const off = 1.12 + 0.55 + nw / 2
   const niches: Niche[] = [{ x: -off, w: nw, h: nh }, { x: off, w: nw, h: nh }]
   const rackNiche = room.niche === 'right' ? 1 : 0
   const rackX = niches[rackNiche].x
   const z = D / 2 + 0.04
   const centerY = Math.min(lift + dropY + H / 2, 1.5)
+  const obstacles = useMemo(() => studioObstacles(nd), [nd])
   return (
     <Canvas
       shadows
       dpr={[1, 2]}
-      camera={{ position: [rackX < 0 ? -3.4 : -1.2, 1.9, nd + 7.4], fov: 60, near: 0.05, far: 200 }}
+      camera={{ position: [rackX < 0 ? -4.5 : -2, 2.0, nd + 9.5], fov: 60, near: 0.05, far: 200 }}
       gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       fallback={<div className="canvas-fallback">WebGL wird von diesem Browser nicht unterstützt.</div>}
     >
       <color attach="background" args={['#0b0c10']} />
-      <hemisphereLight args={['#ffe2c8', '#3a302a', 0.8]} />
-      <ambientLight intensity={0.4} color="#ffe6cc" />
+      <hemisphereLight args={['#ffe2c8', '#3a302a', 0.85]} />
+      <ambientLight intensity={0.42} color="#ffe6cc" />
       <directionalLight
-        position={[rackX + 1.5, ROOM_H - 0.2, nd + 3]}
+        position={[rackX + 1.5, 4.2, nd + 3]}
         intensity={0.9}
         color="#fff1e0"
         castShadow
@@ -738,28 +967,34 @@ export function RoomScene({ room, ...props }: RackModelProps & { room: RoomSetti
         shadow-camera-top={4}
         shadow-camera-bottom={-1}
         shadow-camera-near={0.5}
-        shadow-camera-far={12}
+        shadow-camera-far={14}
         shadow-bias={-0.0004}
       />
-      <pointLight position={[0, ROOM_H - 0.5, nd + 3.5]} intensity={1.6} distance={8} color="#ffd9b0" />
-      <pointLight position={[0, ROOM_H - 0.5, nd + 7]} intensity={1.6} distance={8} color="#ffd9b0" />
-      <Spot position={[rackX, ROOM_H - 0.35, nd + 1.8]} target={[rackX, 1.0, nd - 0.2]} angle={0.5} intensity={22} distance={7} color="#fff2e0" />
+      {[nd + 3.5, nd + 8, nd + 12.5].map((pz) => (
+        <pointLight key={pz} position={[0, 4.2, pz]} intensity={2.4} distance={12} color="#ffd9b0" />
+      ))}
+      <Spot position={[rackX, TRUSS_Y - 0.3, nd + 2]} target={[rackX, 1.0, nd - 0.2]} angle={0.45} intensity={26} distance={8} color="#fff2e0" />
       <Studio nd={nd} niches={niches} rackNiche={rackNiche} />
       <group position={[rackX, dropY, z]}>
         <RackModel {...props} />
         {lift < 0.2 && <ContactShadows position={[0, 0.004, 0]} opacity={0.55} scale={2.2} blur={2.2} far={1.2} color="#000" />}
       </group>
-      <OrbitControls
-        makeDefault
-        target={[rackX < 0 ? 0.4 : 1.6, centerY + 0.1, nd + 0.8]}
-        minDistance={1}
-        maxDistance={9}
-        minPolarAngle={0.3}
-        maxPolarAngle={Math.PI / 2 - 0.04}
-        minAzimuthAngle={-1.3}
-        maxAzimuthAngle={1.3}
-        enableDamping
-      />
+      {walk ? (
+        <WalkControls nd={nd} obstacles={obstacles} />
+      ) : (
+        <>
+          <OrbitControls
+            makeDefault
+            target={[rackX < 0 ? 0 : 1.6, centerY + 0.2, nd + 1]}
+            minDistance={1}
+            maxDistance={14}
+            minPolarAngle={0.3}
+            maxPolarAngle={Math.PI / 2 - 0.04}
+            enableDamping
+          />
+          <KeepInside nd={nd} />
+        </>
+      )}
     </Canvas>
   )
 }

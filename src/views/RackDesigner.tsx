@@ -35,6 +35,7 @@ export function RackDesigner() {
   const setRoom = useRackStore((s) => s.setRoom)
 
   const [doorsOpen, setDoorsOpen] = useState(false)
+  const [walk, setWalk] = useState(false)
   const [showWalls, setShowWalls] = useState(true)
   const [tab, setTab] = useState<'config' | 'add'>('config')
   const [message, setMessage] = useState<string | null>(null)
@@ -193,15 +194,25 @@ export function RackDesigner() {
       <div className="viewport">
         <div className="viewport-toolbar">
           <div className="segmented" role="group" aria-label="Ansicht">
-            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Studio</button>
+            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => { setRoom({ enabled: false }); setWalk(false) }}>Studio</button>
             <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
           </div>
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
           <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls}>Seitenwände {showWalls ? 'ausblenden' : 'einblenden'}</button>
+          {room.enabled && (
+            <button type="button" className={`chip${walk ? ' on' : ''}`} onClick={() => setWalk((v) => !v)} aria-pressed={walk} title="Mit W A S D durch den Raum laufen">
+              {walk ? 'Laufmodus beenden' : 'Laufmodus (WASD)'}
+            </button>
+          )}
         </div>
+        {room.enabled && walk && (
+          <div className="walk-hint glass" aria-live="polite">
+            <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
+          </div>
+        )}
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
-            ? <RoomScene room={room} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
+            ? <RoomScene room={room} walk={walk} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
         {room.enabled && <RoomControls />}
