@@ -1,4 +1,4 @@
-import { ContactShadows, MeshReflectorMaterial, OrbitControls, RoundedBox } from '@react-three/drei'
+import { ContactShadows, OrbitControls, RoundedBox } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
@@ -304,11 +304,18 @@ function Hanging({ position }: { position: [number, number, number] }) {
 }
 
 /** Monitor auf Standfuß, Bildschirm zeigt nach +z der Gruppe */
-function Monitor({ position, rotation = 0, screen, w = 0.62, h = 0.36 }: { position: [number, number, number]; rotation?: number; screen: THREE.Texture; w?: number; h?: number }) {
+function Monitor({ position, rotation = 0, screen, w = 0.62, h = 0.36, stand = true }: { position: [number, number, number]; rotation?: number; screen: THREE.Texture; w?: number; h?: number; stand?: boolean }) {
   return (
     <group position={position} rotation={[0, rotation, 0]}>
-      <Box position={[0, 0.006, -0.04]} size={[0.22, 0.012, 0.16]} color="#2b2d31" metalness={0.6} roughness={0.35} />
-      <Box position={[0, 0.16, -0.08]} size={[0.04, 0.3, 0.02]} color="#2b2d31" metalness={0.6} roughness={0.35} />
+      {stand ? (
+        <>
+          <Box position={[0, 0.006, -0.04]} size={[0.22, 0.012, 0.16]} color="#2b2d31" metalness={0.6} roughness={0.35} />
+          <Box position={[0, 0.16, -0.08]} size={[0.04, 0.3, 0.02]} color="#2b2d31" metalness={0.6} roughness={0.35} />
+        </>
+      ) : (
+        // VESA-Platte für den Monitorarm
+        <Box position={[0, 0.17 + h / 2, -0.08]} size={[0.12, 0.12, 0.015]} color="#2b2d31" metalness={0.6} roughness={0.35} />
+      )}
       <Box position={[0, 0.17 + h / 2, -0.06]} size={[w + 0.02, h + 0.02, 0.025]} color="#111214" roughness={0.4} />
       <mesh position={[0, 0.17 + h / 2, -0.046]}>
         <planeGeometry args={[w, h]} />
@@ -366,16 +373,37 @@ function Desk({ position, rotation = 0, screens, seed = 1, width = 2.6 }: { posi
         </group>
       ))}
       <Strip position={[0, top - 0.055, 0.39]} size={[width - 0.04, 0.008, 0.008]} intensity={2.2} />
+      {/* zentrale Tisch-Monitorhalterung: Klemme, Säule, Querträger und je ein Arm pro Monitor */}
+      {(() => {
+        const n = screens.length
+        const span = (n - 1) * 0.66
+        const armY = top + 0.38
+        return (
+          <group>
+            <Box position={[0, top + 0.02, -0.34]} size={[0.1, 0.04, 0.12]} color="#1c1d20" metalness={0.6} roughness={0.35} />
+            <Box position={[0, top - 0.06, -0.38]} size={[0.08, 0.12, 0.03]} color="#1c1d20" metalness={0.6} roughness={0.35} />
+            <mesh position={[0, top + 0.27, -0.34]}>
+              <cylinderGeometry args={[0.022, 0.022, 0.5, 16]} />
+              <meshStandardMaterial color="#2b2d31" metalness={0.75} roughness={0.3} />
+            </mesh>
+            <Box position={[0, armY, -0.32]} size={[Math.max(0.1, span + 0.06), 0.035, 0.035]} color="#2b2d31" metalness={0.75} roughness={0.3} />
+            {screens.map((_, i) => {
+              const x = (i - (n - 1) / 2) * 0.66
+              return <Box key={i} position={[x, armY, -0.25]} size={[0.04, 0.03, 0.12]} color="#2b2d31" metalness={0.75} roughness={0.3} />
+            })}
+          </group>
+        )
+      })()}
       {screens.map((t, i) => {
         const n = screens.length
         const x = (i - (n - 1) / 2) * 0.66
-        return <Monitor key={i} position={[x, top, -0.12]} rotation={-x * 0.25} screen={t} />
+        return <Monitor key={i} position={[x, top + 0.21, -0.12]} rotation={-x * 0.25} screen={t} stand={false} />
       })}
       {/* Tastatur, Maus, Lautsprecher, Laptop */}
       <Box position={[0, top + 0.01, 0.17]} size={[0.44, 0.02, 0.14]} color="#d9dadc" roughness={0.6} />
       <Box position={[0.33, top + 0.012, 0.18]} size={[0.06, 0.024, 0.1]} color="#d9dadc" />
       {[-1, 1].map((s) => <Box key={s} position={[s * (screens.length * 0.33 + 0.12), top + 0.15, -0.15]} size={[0.14, 0.3, 0.18]} color="#151617" />)}
-      <group position={[-(screens.length * 0.33 + 0.45), top, 0.05]} rotation={[0, 0.35, 0]}>
+      <group position={[width / 2 - 0.32, top, 0.14]} rotation={[0, -0.3, 0]}>
         <Box position={[0, 0.008, 0]} size={[0.32, 0.015, 0.22]} color="#b9bcc1" metalness={0.7} roughness={0.3} />
         <mesh position={[0, 0.11, -0.11]} rotation={[-0.25, 0, 0]}>
           <planeGeometry args={[0.31, 0.2]} />
@@ -671,23 +699,10 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
   for (let dx = X0 + 1.5; dx < X1 - 0.6; dx += 2.5) for (let dz = nd + 1.5; dz < zFront - 0.5; dz += 2.5) downlights.push([dx, dz])
   return (
     <group>
-      {/* Eichendielen, rustikal, mit leichtem Glanz */}
+      {/* Eichendielen, rustikal, matt */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (zFront) / 2]} receiveShadow>
         <planeGeometry args={[X1 - X0, zFront]} />
-        <MeshReflectorMaterial
-          map={oak}
-          blur={[500, 200]}
-          resolution={1024}
-          mixBlur={1}
-          mixStrength={0.9}
-          mirror={0.3}
-          roughness={0.7}
-          depthScale={0.6}
-          minDepthThreshold={0.4}
-          maxDepthThreshold={1.3}
-          color="#ffffff"
-          metalness={0.05}
-        />
+        <meshStandardMaterial map={oak} roughness={0.92} metalness={0} />
       </mesh>
       {/* Decke mit Downlights und roter LED-Kante */}
       <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, ROOM_H, zFront / 2]}>
@@ -774,7 +789,7 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
         <meshStandardMaterial color="#3a3835" roughness={1} />
       </mesh>
       <Plant position={[X0 + 0.45, 0, nd + 0.6]} height={1.5} seed={3} />
-      <Plant position={[X0 + 0.45, 0, nd + 4.6]} height={1.3} seed={8} />
+      <Plant position={[X0 + 0.45, 0, nd + 5.6]} height={1.3} seed={8} />
 
       {/* rechts: Glasfront zum Garten */}
       {Array.from({ length: Math.floor(ROOM_LEN / 1.5) + 1 }, (_, i) => (
@@ -903,6 +918,11 @@ function WalkControls({ nd, obstacles }: { nd: number; obstacles: Rect2[] }) {
     const camera = state.camera
     const k = keys.current
     const l = look.current
+    // nur für Screenshot-Builds (VITE_DEBUG_CAM=1): Kamera per window.__rmCam = [x, z, yaw, pitch] setzen
+    if (import.meta.env.VITE_DEBUG_CAM) {
+      const w = window as unknown as { __rmCam?: number[] }
+      if (w.__rmCam) { const [cx, cz, cy, cp] = w.__rmCam; camera.position.set(cx, EYE_H, cz); l.yaw = cy; l.pitch = cp ?? 0; w.__rmCam = undefined }
+    }
     if (k.ArrowLeft || k.KeyQ) l.yaw += dt * 1.8
     if (k.ArrowRight || k.KeyE) l.yaw -= dt * 1.8
     const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0)
