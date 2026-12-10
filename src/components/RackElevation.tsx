@@ -4,6 +4,7 @@ import type { HardwareLookup } from '../domain/rackLogic'
 import { deviceName, occupiesUnits } from '../domain/rackLogic'
 import type { Rack } from '../domain/types'
 import { CATEGORY_LABELS } from '../domain/types'
+import { deviceHw } from '../domain/modules'
 
 const ROW_H = 20
 export const DND_HW = 'application/x-rackmaster-hw'
@@ -67,7 +68,7 @@ export function RackElevation({ rack, lookup, selectedId, errorIds, onSelect, on
           <div key={`row${i}`} className={`elevation-row${hoverU === n - i ? ' hover' : ''}`} style={{ gridRow: i + 1, gridColumn: 1 }} />
         ))}
         {rack.devices.map((d) => {
-          const hw = lookup(d.hardwareId)
+          const hw = deviceHw(d, lookup)
           if (!hw || !occupiesUnits(hw)) return null
           const top = d.positionU + hw.heightU - 1
           const rowStart = n - top + 1

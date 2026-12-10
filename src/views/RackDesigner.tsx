@@ -3,7 +3,9 @@ import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
 import { RoomControls } from '../components/RoomControls'
+import { SlotEditor } from '../components/SlotEditor'
 import { StorageDialog } from '../components/StorageDialog'
+import { deviceHw } from '../domain/modules'
 import { computePower, computeStats, deviceName, extendKind, usableDepthMm, validateRack } from '../domain/rackLogic'
 import type { BaseType, DoorType, MountInch, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
@@ -26,6 +28,7 @@ export function RackDesigner() {
   const removeDevice = useRackStore((s) => s.removeDevice)
   const setLabel = useRackStore((s) => s.setDeviceLabel)
   const setExtended = useRackStore((s) => s.setDeviceExtended)
+  const setSlot = useRackStore((s) => s.setDeviceSlot)
   const toggleExtend = (id: string) => {
     const d = rack?.devices.find((x) => x.id === id)
     if (rack && d) setExtended(rack.id, id, !d.extended)
@@ -61,7 +64,8 @@ export function RackDesigner() {
   const power = computePower(rack, lookup)
   const c = rack.config
   const selected = rack.devices.find((d) => d.id === selectedId)
-  const selectedHw = selected ? lookup(selected.hardwareId) : undefined
+  const selectedHw = selected ? deviceHw(selected, lookup) : undefined
+  const selectedBase = selected ? lookup(selected.hardwareId) : undefined
 
   const report = (r: { ok: boolean; reason?: string }) => setMessage(r.ok ? null : (r.reason ?? 'Aktion nicht möglich.'))
   const setCfg = <K extends keyof RackConfig>(k: K, v: RackConfig[K]) => report(updateConfig(rack.id, { [k]: v } as Partial<RackConfig>))
@@ -242,7 +246,7 @@ export function RackDesigner() {
           <div className="selection card">
             <div className="sel-head">
               <strong>{deviceName(selected, selectedHw)}</strong>
-              {selectedHw && <span className="muted">{CATEGORY_LABELS[selectedHw.category]} · {selectedHw.heightU}U · {selectedHw.powerW} W · {selectedHw.weightKg} kg</span>}
+              {selectedHw && <span className="muted">{CATEGORY_LABELS[selectedHw.category]} · {selectedHw.heightU}U · {selectedHw.powerW} W · {fmt1(selectedHw.weightKg)} kg</span>}
             </div>
             <label className="field">
               <span>Bezeichnung (Hostname)</span>
@@ -261,6 +265,9 @@ export function RackDesigner() {
               <button type="button" className={`btn extend-btn${selected.extended ? ' on' : ''}`} aria-pressed={!!selected.extended} onClick={() => setExtended(rack.id, selected.id, !selected.extended)}>
                 {selected.extended ? 'Einschieben' : extendKind(selectedHw) === 'drawer' ? 'Schublade ausziehen' : 'Fachboden ausziehen'}
               </button>
+            )}
+            {selectedBase?.bay && (
+              <SlotEditor device={selected} bay={selectedBase} all={all} lookup={lookup} onChange={(i, e) => setSlot(rack.id, selected.id, i, e)} />
             )}
             {selectedHw?.estimated && <p className="hint">Technische Werte geschätzt (Planungs-Richtwerte).</p>}
           </div>

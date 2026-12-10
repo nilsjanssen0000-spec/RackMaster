@@ -5,6 +5,7 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, mountFits, occupiesUnits } from '../domain/rackLogic'
+import type { SlotEntry } from '../domain/types'
 import type { Cable, ChangeEntry, CircuitInfo, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
@@ -13,6 +14,7 @@ import { mergeReadings, validateReading } from '../domain/monitoring'
 import { autoDistribute } from '../domain/powerDistribution'
 import type { StorageItem } from '../domain/storage'
 import { validateStorageItem } from '../domain/storage'
+import { slotsOf, validateSlot } from '../domain/modules'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -90,6 +92,8 @@ interface RackState {
   setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
   /** Ausziehbaren Fachboden/Schublade heraus- oder hineinschieben (nur Darstellung) */
   setDeviceExtended: (rackId: string, deviceId: string, extended: boolean) => void
+  /** Steckplatz eines Einschubs belegen (Modul mit Zubehör) oder leeren (null) */
+  setDeviceSlot: (rackId: string, deviceId: string, index: number, entry: SlotEntry | null) => Result
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
   setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
   saveCable: (rackId: string, cable: Cable) => Result
@@ -413,6 +417,11 @@ export const useRackStore = create<RackState>()(
           const lookup = lookupFor(s)
           const hw = lookup(hardwareId)
           if (!rack || !hw) return { ok: false, reason: 'Schrank oder Komponente nicht gefunden.' }
+          if (hw.mountType === 'module') {
+            return { ok: false, reason: hw.module
+              ? `${hw.model} ist ein Steckmodul: Erst einen passenden Pi-Einschub einbauen, dann den Pi dort in einen Steckplatz stecken.`
+              : `${hw.model} ist Zubehör: Es wird im Steckplatz eines Einschubs an einem Pi ausgewählt.` }
+          }
           if (!mountFits(rack.config, hw)) return canPlace(rack, hw, 1, lookup)
           const pos = positionU ?? findFreeSlot(rack, hw, lookup)
           if (pos === null) return { ok: false, reason: `Kein zusammenhängender Platz für ${hw.heightU}U frei.` }
@@ -454,6 +463,26 @@ export const useRackStore = create<RackState>()(
             ...r,
             devices: r.devices.map((d) => (d.id === deviceId ? { ...d, label: label.trim() || undefined } : d)),
           })),
+
+        setDeviceSlot: (rackId, deviceId, index, entry) => {
+          const s = get()
+          const lookup = lookupFor(s)
+          const rack = s.racks.find((r) => r.id === rackId)
+          const d = rack?.devices.find((x) => x.id === deviceId)
+          const hw = d && lookup(d.hardwareId)
+          if (!rack || !d || !hw) return { ok: false, reason: 'Gerät nicht gefunden.' }
+          if (!hw.bay) return { ok: false, reason: `${hw.model} hat keine Steckplätze.` }
+          if (!Number.isInteger(index) || index < 0 || index >= hw.bay.slots) return { ok: false, reason: 'Ungültiger Steckplatz.' }
+          if (entry) {
+            const err = validateSlot(hw, entry, lookup)
+            if (err) return { ok: false, reason: err }
+          }
+          const slots = slotsOf(d, hw)
+          slots[index] = entry ? { ...entry, addons: entry.addons?.length ? [...new Set(entry.addons)] : undefined } : null
+          const clean = slots.some(Boolean) ? slots : undefined
+          updateRack(rackId, (r) => ({ ...r, devices: r.devices.map((x) => (x.id === deviceId ? { ...x, slots: clean } : x)) }))
+          return { ok: true }
+        },
 
         setDeviceExtended: (rackId, deviceId, extended) =>
           set((s) => ({

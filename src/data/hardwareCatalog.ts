@@ -1,5 +1,6 @@
 import type { HardwareModel } from '../domain/types'
 import { VENDOR_CATALOG } from './vendorCatalog'
+import { PI_CATALOG } from './piCatalog'
 
 /**
  * Beispielkatalog. Die technischen Werte sind gerundete Planungs-Richtwerte
@@ -133,4 +134,5 @@ export const HARDWARE_CATALOG: HardwareModel[] = [
   seed('blank-1u-toolless', { manufacturer: 'Generisch', model: 'Blindblende 1U werkzeuglos', category: 'accessory', type: 'Blende', heightU: 1, depthMm: 20, weightKg: 0.3, powerW: 0, networkPorts: 0, mountType: 'ears', priceEur: 6 }),
   // Herstellerkatalog (GeeekPi/DeskPi, Tecmojo, INFITRONIC, rackmount.it, Schroff, the t.amp …)
   ...VENDOR_CATALOG,
+  ...PI_CATALOG,
 ]

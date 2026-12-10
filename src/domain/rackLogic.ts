@@ -1,3 +1,4 @@
+import { deviceHw } from './modules'
 import type { HardwareModel, PlacedDevice, Rack, RackConfig } from './types'
 import { U_MM, W_TO_BTU } from './types'
 
@@ -53,7 +54,7 @@ export function occupancy(rack: Rack, lookup: HardwareLookup, ignoreDeviceId?: s
   const slots: (string | null)[] = Array.from({ length: rack.config.heightU }, () => null)
   for (const d of rack.devices) {
     if (d.id === ignoreDeviceId) continue
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw || !occupiesUnits(hw)) continue
     for (let u = d.positionU; u < d.positionU + hw.heightU; u++) {
       if (u >= 1 && u <= rack.config.heightU && slots[u - 1] === null) slots[u - 1] = d.id
@@ -129,7 +130,7 @@ export function computePower(rack: Rack, lookup: HardwareLookup): PowerSummary {
   let totalW = 0
   const byCategory: Record<string, number> = {}
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw) continue
     totalW += hw.powerW
     byCategory[hw.category] = (byCategory[hw.category] ?? 0) + hw.powerW
@@ -170,7 +171,7 @@ export function computeStats(rack: Rack, lookup: HardwareLookup): RackStats {
   let price = 0
   let ports = 0
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw) continue
     weightKg += hw.weightKg
     heat += heatBtuH(hw)
@@ -202,7 +203,7 @@ export function validateRack(rack: Rack, lookup: HardwareLookup): RackWarning[] 
   const seen = new Map<number, string>()
 
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw) {
       out.push({ level: 'error', message: 'Gerät verweist auf eine gelöschte Komponente.', deviceId: d.id })
       continue

@@ -1,3 +1,4 @@
+import { deviceHw } from './modules'
 import type { HardwareLookup } from './rackLogic'
 import { deviceName, heatBtuH, occupiesUnits } from './rackLogic'
 import type { CoolingConfig, FanLocation, PlacedDevice, Rack } from './types'
@@ -95,7 +96,7 @@ export function computeCooling(rack: Rack, lookup: HardwareLookup, override?: Pa
   let heatBtu = 0
 
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw) continue
     heatW += hw.powerW
     heatBtu += heatBtuH(hw)
@@ -130,7 +131,7 @@ export function computeCooling(rack: Rack, lookup: HardwareLookup, override?: Pa
   const devices: DeviceThermal[] = []
   const deviceInlet = new Map<string, number>()
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw || !occupiesUnits(hw)) continue
     const measured = d.measuredInletC !== undefined && Number.isFinite(d.measuredInletC)
     const idx = Math.max(0, Math.min(n - 1, d.positionU - 1))

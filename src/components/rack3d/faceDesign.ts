@@ -303,7 +303,7 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
 
   // Einbausatz (rackmount.it, DeskPi): Frontplatte mit Fenstern, darin die Desktop-Geräte
   if (hw.face?.kit) {
-    const { slots, color: dev } = hw.face.kit
+    const { slots, color: dev, filled } = hw.face.kit
     const n = Math.max(1, slots)
     const gap = 16
     const span = right - left - 40
@@ -314,6 +314,12 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
     for (let i = 0; i < n; i++) {
       const x = x0 + i * (w + gap)
       rect(x - 3, 7, w + 6, H - 14, '#07080a', 5)
+      if (filled && !filled[i]) {
+        // leerer Steckplatz: Blindabdeckung mit Lüftungsschlitzen
+        rect(x, 10, w, H - 20, '#16181c', 4)
+        for (let k = 0; k < 6; k++) rect(x + 12 + k * ((w - 30) / 6), H / 2 - 10, 3, 20, '#0b0c0e', 1)
+        continue
+      }
       const g2 = c.createLinearGradient(0, 10, 0, H - 10)
       g2.addColorStop(0, shade(dev, 0.06)); g2.addColorStop(1, shade(dev, -0.08))
       c.fillStyle = g2; c.beginPath(); c.roundRect(x, 10, w, H - 20, 4); c.fill()

@@ -1,3 +1,4 @@
+import { deviceHw } from '../domain/modules'
 import { useState } from 'react'
 import { autoDistribute, computeDistribution } from '../domain/powerDistribution'
 import { computePower, computeStats, deviceName } from '../domain/rackLogic'
@@ -48,7 +49,7 @@ export function PowerManager() {
   const heat = computeStats(rack, lookup).heatBtuH
   const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0))
   const consumers = rack.devices
-    .map((d) => ({ d, hw: lookup(d.hardwareId) }))
+    .map((d) => ({ d, hw: deviceHw(d, lookup) }))
     .filter((x) => x.hw && x.hw.powerW > 0)
     .sort((a, b) => b.hw!.powerW - a.hw!.powerW)
   const dist = computeDistribution(rack, lookup)

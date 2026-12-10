@@ -87,14 +87,14 @@ export function HardwareLibrary() {
                 <td>
                   <div className="hw-cell">
                     <FaceThumb hw={m} className="table-thumb" />
-                    <div><strong>{m.manufacturer}</strong> {m.model}{m.custom && <span className="pill small">eigene</span>}</div>
+                    <div><strong>{m.manufacturer}</strong> {m.model}{m.custom && <span className="pill small">eigene</span>}{m.bay && <span className="pill small">{m.bay.slots} Steckplätze</span>}{m.specs && <span className="hw-specs">{m.specs}</span>}</div>
                   </div>
                 </td>
                 <td>{CATEGORY_LABELS[m.category]}</td>
                 <td>{m.type}</td>
-                <td className="num">{m.mountType === 'zeroU' ? '0U' : `${m.heightU}U`}</td>
+                <td className="num">{m.mountType === 'module' ? (m.module ? 'Modul' : 'Zubehör') : m.mountType === 'zeroU' ? '0U' : `${m.heightU}U`}</td>
                 <td className="num">{fmtInt(m.depthMm)} mm</td>
-                <td className="num">{fmt1(m.weightKg)} kg</td>
+                <td className="num">{m.weightKg < 0.1 ? `${Math.round(m.weightKg * 1000)} g` : `${fmt1(m.weightKg)} kg`}</td>
                 <td className="num">{fmtInt(m.powerW)} W</td>
                 <td className="num">{fmtInt(heatBtuH(m))} BTU/h</td>
                 <td className="num">{m.networkPorts}</td>

@@ -602,3 +602,31 @@ textarea { resize: vertical; }
 .usm-card .usm-thumb { height: 120px; border-radius: var(--radius-sm); background: linear-gradient(180deg, #1a1f24, #0f1215); display: grid; place-items: center; margin-bottom: 10px; }
 .lib-sub { margin-top: 28px; }
 .lib-sub h2 { font-size: 18px; }
+
+/* Pi-Einschübe: Steckplätze */
+.slot-editor { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.slot-editor h4 { margin: 0; font-size: 13px; }
+.slot-editor .row { gap: 8px; }
+.slot-editor .row select { max-width: 150px; height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+.slot-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow-y: auto; }
+.slot-list li { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; background: var(--card-2); }
+.slot-list li.on { border-color: rgba(47,143,78,.55); }
+.slot-row { display: flex; align-items: center; gap: 6px; }
+.slot-row select { flex: 1; min-width: 0; height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+.slot-no { width: 20px; height: 20px; border-radius: 50%; background: #2f8f4e; color: #fff; font-size: 11px; display: grid; place-items: center; flex: none; }
+.slot-addons { display: grid; gap: 4px; margin-top: 6px; padding-left: 4px; min-width: 0; }
+.slot-addons label.tiny { align-items: flex-start; white-space: normal; line-height: 1.35; }
+.slot-addons input { width: 100%; box-sizing: border-box; }
+.slot-addons input[type="checkbox"] { width: auto; flex: none; margin-top: 1px; }
+.slot-addons input[type="text"], .slot-addons input:not([type]) { height: 28px; font-size: 12px; }
+.hw-specs { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; white-space: normal; max-width: 520px; }
+.face-thumb.module { display: inline-grid; place-items: center; background: #101215; border-radius: 6px; }
+.slot-editor, .slot-list, .slot-list li, .slot-addons { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.slot-list { overflow-x: hidden; }
+.slot-row select { width: 0; }
+.slot-row .btn { flex: none; }
+.slot-addons label.tiny { overflow-wrap: anywhere; }
+.slot-row { flex-wrap: wrap; }
+.slot-row select { flex: 1 1 calc(100% - 28px); width: auto; }
+.slot-row .tiny { margin-left: 26px; }
+.slot-row .btn { margin-left: auto; }

@@ -112,7 +112,12 @@ export type Category =
   | 'audio'
   | 'accessory'
 
-export type MountType = 'rails' | 'ears' | 'shelf' | 'zeroU'
+export type MountType = 'rails' | 'ears' | 'shelf' | 'zeroU' | 'module'
+
+/** Baureihen von Steckmodulen (Raspberry Pi), für Einschübe und Zubehör */
+export type PiFamily = 'pi3' | 'pi3p' | 'pi4' | 'pi5' | 'zero' | 'zero2'
+/** Bauform: Model-B-Format (85 × 56 mm) oder Zero-Format (65 × 30 mm) */
+export type ModuleForm = 'pi-b' | 'pi-zero'
 
 export interface HardwareModel {
   id: string
@@ -150,6 +155,23 @@ export interface HardwareModel {
   extendable?: 'shelf' | 'drawer'
   /** true, wenn technische Werte geschätzt sind (keine Herstellerangabe gefunden) */
   estimated?: boolean
+  /** Kurzbeschreibung der technischen Daten (CPU, RAM, Funk …) */
+  specs?: string
+  /** Steckmodul (z. B. Raspberry Pi): wird nicht direkt eingebaut, sondern in einen Einschub gesteckt */
+  module?: { form: ModuleForm; family: PiFamily }
+  /** Zubehör für Steckmodule (HAT, Kühler, Netzteil …): passt zu diesen Baureihen */
+  addonFor?: PiFamily[]
+  /** Einschub mit Steckplätzen für Module (Pi-Rackmount); families leer = alle der Bauform */
+  bay?: { slots: number; form: ModuleForm; families?: PiFamily[] }
+}
+
+/** Belegung eines Steckplatzes in einem Einschub */
+export interface SlotEntry {
+  hardwareId: string
+  /** Zubehör am Modul (HATs, Kühler …) */
+  addons?: string[]
+  /** Hostname o. Ä. */
+  label?: string
 }
 
 /** Details der Frontblende für die 3D-Darstellung */
@@ -163,7 +185,7 @@ export interface FaceSpec {
   /** Display vorn (USV, PDU, Firewall) */
   display?: boolean
   /** Einbausatz: Anzahl sichtbarer Gerätefenster und Farbe der eingebauten Geräte */
-  kit?: { slots: number; color: string }
+  kit?: { slots: number; color: string; filled?: boolean[] }
 }
 
 export type InventoryStatus = 'planned' | 'ordered' | 'installed' | 'defective' | 'retired'
@@ -256,6 +278,8 @@ export interface PlacedDevice {
   powerFeed?: number
   /** Ausziehbarer Fachboden/Schublade ist herausgezogen (nur Darstellung) */
   extended?: boolean
+  /** Bei Einschüben mit Steckplätzen: eingesteckte Module (Index = Steckplatz) */
+  slots?: (SlotEntry | null)[]
 }
 
 /** Eintrag im Änderungsprotokoll eines Schranks */
@@ -328,6 +352,7 @@ export const MOUNT_LABELS: Record<MountType, string> = {
   ears: 'Rackwinkel (direkt)',
   shelf: 'Fachboden',
   zeroU: '0U seitlich',
+  module: 'Steckmodul / Zubehör (in Einschub)',
 }
 
 export const DOOR_LABELS: Record<DoorType, string> = {

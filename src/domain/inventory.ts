@@ -1,3 +1,4 @@
+import { deviceHw } from './modules'
 import type { HardwareLookup } from './rackLogic'
 import { deviceName } from './rackLogic'
 import type { HardwareModel, InventoryStatus, PlacedDevice, Rack } from './types'
@@ -39,7 +40,7 @@ export function inventoryRows(racks: Rack[], lookup: HardwareLookup, today: Date
   const rows: InventoryRow[] = []
   for (const rack of racks) {
     for (const device of rack.devices) {
-      const hw = lookup(device.hardwareId)
+      const hw = deviceHw(device, lookup)
       const inv = device.inventory ?? {}
       rows.push({
         rack,

@@ -1,3 +1,4 @@
+import { deviceHw } from './modules'
 import type { InventoryRow } from './inventory'
 import type { HardwareLookup } from './rackLogic'
 import { computePower, deviceName, heatBtuH, occupiesUnits } from './rackLogic'
@@ -72,7 +73,7 @@ export function bomReport(rack: Rack, lookup: HardwareLookup): Report {
 export function elevationReport(rack: Rack, lookup: HardwareLookup): Report {
   const byTop = new Map<number, Cell[]>()
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw || !occupiesUnits(hw)) continue
     const top = d.positionU + hw.heightU - 1
     byTop.set(top, [
@@ -114,7 +115,7 @@ function coveredBy(byTop: Map<number, Cell[]>, u: number): boolean {
 export function powerReport(rack: Rack, lookup: HardwareLookup): Report {
   const s = computePower(rack, lookup)
   const rows: Cell[][] = rack.devices
-    .map((d) => ({ d, hw: lookup(d.hardwareId) }))
+    .map((d) => ({ d, hw: deviceHw(d, lookup) }))
     .filter((x) => x.hw)
     .sort((a, b) => b.hw!.powerW - a.hw!.powerW)
     .map(({ d, hw }) => [deviceName(d, hw), `U${d.positionU}`, hw!.powerW, heatBtuH(hw!), s.totalW ? (hw!.powerW / s.totalW) * 100 : 0])

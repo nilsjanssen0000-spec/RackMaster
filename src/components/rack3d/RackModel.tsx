@@ -12,6 +12,7 @@ import { mm, mountGeo, rackDimensions } from './geometry'
 import { Cables3D } from './Cables3D'
 import { ImportedModel } from './ImportedModel'
 import { faceGlowTexture, faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
+import { deviceHw } from '../../domain/modules'
 
 
 const FRAME_COLOR = '#2a2d33'
@@ -351,7 +352,7 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
 
       {/* Geräte */}
       {rack.devices.map((d) => {
-        const hw = lookup(d.hardwareId)
+        const hw = deviceHw(d, lookup)
         if (!hw) return null
         return (
           <Device

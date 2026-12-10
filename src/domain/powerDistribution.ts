@@ -1,3 +1,4 @@
+import { deviceHw } from './modules'
 import { cableKind, nextCableNumber, portUsage, portsFor } from './cabling'
 import type { HardwareLookup } from './rackLogic'
 import { deviceName } from './rackLogic'
@@ -71,7 +72,7 @@ export function computeDistribution(rack: Rack, lookup: HardwareLookup): Distrib
   let connectedW = 0
 
   for (const d of rack.devices) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     if (!hw || hw.powerW <= 0 || sourceIds.has(d.id)) continue
     const l = links.get(d.id) ?? []
     if (!l.length) { unconnected.push(d); continue }
@@ -88,7 +89,7 @@ export function computeDistribution(rack: Rack, lookup: HardwareLookup): Distrib
 
   const used = portUsage(powerCables)
   const sources: SourceLoad[] = sourceDevices.map((d) => {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     const outlets = portsFor(hw, 'power').filter((port) => port.startsWith('OUT')).map((port) => {
       const cable = used.get(`${d.id}#${port}`)
       const otherEnd = cable ? (cable.from.deviceId === d.id ? cable.to : cable.from) : undefined
@@ -130,7 +131,7 @@ export function autoDistribute(rack: Rack, lookup: HardwareLookup): Cable[] {
   const load = new Map(dist.sources.map((s) => [s.device.id, s.loadW]))
   const out: Cable[] = []
   for (const d of [...dist.unconnected].sort((a, b) => b.positionU - a.positionU)) {
-    const hw = lookup(d.hardwareId)
+    const hw = deviceHw(d, lookup)
     const psus = portsFor(hw, 'power').filter((p) => !used.has(`${d.id}#${p}`))
     const usedFeeds = new Set<number>()
     for (const psu of psus) {

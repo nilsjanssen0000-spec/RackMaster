@@ -12,7 +12,7 @@ export function HardwarePalette({ all, onAdd, mountInch = 19 }: { all: HardwareM
   const [cat, setCat] = useState<Category | 'all'>('all')
   const [maker, setMaker] = useState('all')
   // nur Geräte, die in die Einbaubreite des Schranks passen (0U-Geräte immer)
-  const fitting = useMemo(() => all.filter((m) => m.mountType === 'zeroU' || (m.mountInch ?? 19) === mountInch), [all, mountInch])
+  const fitting = useMemo(() => all.filter((m) => m.mountType !== 'module' && (m.mountType === 'zeroU' || (m.mountInch ?? 19) === mountInch)), [all, mountInch])
   const makers = useMemo(() => [...new Set(fitting.map((m) => m.manufacturer))].sort((a, b) => a.localeCompare(b, 'de')), [fitting])
   const items = useMemo(() => filterHardware(fitting, query, cat).filter((m) => maker === 'all' || m.manufacturer === maker), [fitting, query, cat, maker])
   return (
