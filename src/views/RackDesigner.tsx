@@ -40,6 +40,9 @@ export function RackDesigner() {
 
   const [doorsOpen, setDoorsOpen] = useState(false)
   const [walk, setWalk] = useState(false)
+  const [moveMode, setMoveMode] = useState(false)
+  const setRackPlacement = useRackStore((s) => s.setRackPlacement)
+  const createRack = useRackStore((s) => s.createRack)
   const [storageOpen, setStorageOpen] = useState(false)
   const storageCount = useRackStore((s) => s.storage.length)
   const [showWalls, setShowWalls] = useState(true)
@@ -207,11 +210,27 @@ export function RackDesigner() {
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
           <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls}>Seitenwände {showWalls ? 'ausblenden' : 'einblenden'}</button>
           {room.enabled && (
-            <button type="button" className={`chip${walk ? ' on' : ''}`} onClick={() => setWalk((v) => !v)} aria-pressed={walk} title="Mit W A S D durch den Raum laufen">
+            <button type="button" className={`chip${walk ? ' on' : ''}`} onClick={() => { setWalk((v) => !v); setMoveMode(false) }} aria-pressed={walk} title="Mit W A S D durch den Raum laufen">
               {walk ? 'Laufmodus beenden' : 'Laufmodus (WASD)'}
             </button>
           )}
+          {room.enabled && !walk && (
+            <button type="button" className={`chip${moveMode ? ' on' : ''}`} onClick={() => setMoveMode((v) => !v)} aria-pressed={moveMode} title="Schränke mit der Maus im Raum verschieben">
+              {moveMode ? 'Verschieben beenden' : 'Schränke verschieben'}
+            </button>
+          )}
         </div>
+        {room.enabled && moveMode && !walk && (
+          <div className="move-bar glass" role="group" aria-label="Schrank im Raum">
+            <span>Schrank ziehen: rastet in freie Nischen ein oder steht frei im Raum · <b>{rack.name}</b></span>
+            <button type="button" className="chip" disabled={rack.placement?.mode !== 'free'} onClick={() => {
+              const p = rack.placement
+              if (p?.mode === 'free') setRackPlacement(rack.id, { ...p, rotDeg: (p.rotDeg + 90) % 360 })
+            }}>Drehen 90°</button>
+            <button type="button" className="chip" disabled={!rack.placement} onClick={() => setRackPlacement(rack.id, undefined)}>Automatisch platzieren</button>
+            <button type="button" className="chip" onClick={() => setActive(createRack(`Schrank ${racks.length + 1}`, { ...rack.config }))}>+ Neuer Schrank</button>
+          </div>
+        )}
         {room.enabled && walk && (
           <div className="walk-hint glass" aria-live="polite">
             <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
@@ -219,7 +238,7 @@ export function RackDesigner() {
         )}
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
-            ? <RoomScene room={room} walk={walk} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
+            ? <RoomScene room={room} walk={walk} racks={racks} onActivate={setActive} moveMode={moveMode && !walk} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
         {room.enabled && <RoomControls />}

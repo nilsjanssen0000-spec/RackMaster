@@ -5,7 +5,7 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, mountFits, occupiesUnits } from '../domain/rackLogic'
-import type { SlotEntry } from '../domain/types'
+import type { RoomPlacement, SlotEntry } from '../domain/types'
 import type { Cable, ChangeEntry, CircuitInfo, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
@@ -92,6 +92,8 @@ interface RackState {
   setDeviceLabel: (rackId: string, deviceId: string, label: string) => void
   /** Ausziehbaren Fachboden/Schublade heraus- oder hineinschieben (nur Darstellung) */
   setDeviceExtended: (rackId: string, deviceId: string, extended: boolean) => void
+  /** Standort eines Schranks im Studio setzen; undefined = automatisch auf den nächsten freien Stellplatz */
+  setRackPlacement: (rackId: string, placement: RoomPlacement | undefined) => void
   /** Steckplatz eines Einschubs belegen (Modul mit Zubehör) oder leeren (null) */
   setDeviceSlot: (rackId: string, deviceId: string, index: number, entry: SlotEntry | null) => Result
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
@@ -463,6 +465,8 @@ export const useRackStore = create<RackState>()(
             ...r,
             devices: r.devices.map((d) => (d.id === deviceId ? { ...d, label: label.trim() || undefined } : d)),
           })),
+
+        setRackPlacement: (rackId, placement) => updateRack(rackId, (r) => ({ ...r, placement })),
 
         setDeviceSlot: (rackId, deviceId, index, entry) => {
           const s = get()

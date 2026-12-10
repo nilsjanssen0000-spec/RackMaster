@@ -282,6 +282,11 @@ export interface PlacedDevice {
   slots?: (SlotEntry | null)[]
 }
 
+/** Platz eines Schranks im Studio */
+export type RoomPlacement =
+  | { mode: 'slot'; niche: 0 | 1; index: number }
+  | { mode: 'free'; x: number; z: number; rotDeg: number }
+
 /** Eintrag im Änderungsprotokoll eines Schranks */
 export interface ChangeEntry {
   id: string
@@ -331,6 +336,8 @@ export interface Rack {
   docs?: RackDocs
   /** Messwerte für das Monitoring (optional für ältere Daten) */
   readings?: Reading[]
+  /** Standort im Studio ("Im Raum"): Stellplatz in einer Wandnische oder frei im Raum (Meter, Drehung in Grad) */
+  placement?: RoomPlacement
   createdAt: string
   updatedAt: string
 }
