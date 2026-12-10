@@ -6,6 +6,7 @@ import type { RoomSettings } from '../../store/useRackStore'
 import type { RackModelProps } from './RackModel'
 import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
+import { PlantWall, USM_DEPTH, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
 
 /*
  * Modelliertes Studio (Maße in Metern), angelehnt an Nils' Vorlage: dunkle Holzlamellen, rote
@@ -643,7 +644,18 @@ function Spot({ position, target, angle, intensity, distance, color }: { positio
   )
 }
 
-interface Niche { x: number; w: number; h: number }
+/** Wandnische; slots = Mittelpunkte der Stellplätze (x) für gleich große Schränke */
+interface Niche { x: number; w: number; h: number; slots: number[]; slotW: number }
+
+/** Pflanzenwand und Sideboard mittig zwischen den Nischen */
+const PLANT_W = 2.8
+const PLANT_H = 1.8
+const PLANT_Y = 1.98
+const SIDEBOARD_W = 3 * USM_ELEMENT_W
+/** Innenkante der Nischen (Abstand von der Mitte) */
+const NICHE_INNER = PLANT_W / 2 + 0.5
+/** Stellplätze je Nische */
+export const NICHE_SLOTS = 5
 
 interface DeskPlace { pos: [number, number, number]; rot: number; width: number }
 
@@ -673,10 +685,11 @@ function studioObstacles(nd: number): Rect2[] {
     return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]
   })
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
+  out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH + 0.06])
   return out
 }
 
-function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNiche: number }) {
+function Studio({ nd, niches, onOpenStorage, storageCount }: { nd: number; niches: Niche[]; onOpenStorage?: () => void; storageCount: number }) {
   const layout = studioLayout(nd)
   const floorSize = useMemo(() => [X1 - X0, nd + ROOM_LEN] as [number, number], [nd])
   const oak = useOakFloorTexture(floorSize)
@@ -755,19 +768,24 @@ function Studio({ nd, niches, rackNiche }: { nd: number; niches: Niche[]; rackNi
           ))}
           <Strip position={[n.x, n.h - 0.015, nd - 0.04]} size={[n.w - 0.04, 0.012, 0.012]} intensity={4} />
           {[-1, 1].map((s) => <Strip key={s} position={[n.x + s * (n.w / 2 - 0.012), n.h / 2, nd - 0.04]} size={[0.012, n.h - 0.04, 0.012]} intensity={2.5} />)}
-          <pointLight position={[n.x, n.h - 0.25, nd + 0.15]} intensity={3} distance={3.5} color={WARM} />
-          {i !== rackNiche && <Plant position={[n.x, 0, nd / 2]} height={1.8} seed={40 + i} scale={1.2} />}
+          {[-0.3, 0.3].map((f) => <pointLight key={f} position={[n.x + f * n.w, n.h - 0.25, nd + 0.15]} intensity={2.6} distance={3.5} color={WARM} />)}
+          {/* Bodenmarken der Stellplätze */}
+          {n.slots.map((sx, k) => (
+            <group key={k}>
+              {[-1, 1].map((sd) => <Box key={sd} position={[sx + sd * (n.slotW / 2 - 0.02), 0.003, nd / 2]} size={[0.012, 0.004, nd - 0.08]} color="#6a5a48" roughness={0.6} shadow={false} />)}
+              <Box position={[sx, 0.003, nd - 0.04]} size={[n.slotW - 0.04, 0.004, 0.012]} color="#6a5a48" roughness={0.6} shadow={false} />
+            </group>
+          ))}
         </group>
       ))}
-      {/* Pflanzenbild mit Rahmen und Bildbeleuchtung */}
-      <group position={[0, 1.75, nd]}>
-        <Box position={[0, 0, 0.025]} size={[2.36, 1.32, 0.05]} color="#15110e" />
-        <mesh position={[0, 0, 0.052]}>
-          <planeGeometry args={[2.24, 1.2]} />
-          <meshStandardMaterial map={art} roughness={0.9} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} />
-        </mesh>
+      {/* plastische Pflanzenwand, darunter das Sideboard (Lager-Inventar) */}
+      <group position={[0, PLANT_Y, nd]}>
+        <PlantWall width={PLANT_W} height={PLANT_H} />
       </group>
-      <Spot position={[0, TRUSS_Y - 0.2, nd + 1.8]} target={[0, 1.75, nd]} angle={0.42} intensity={22} distance={7} color="#fff0dc" />
+      <group position={[0, 0, nd]}>
+        <UsmSideboard onOpen={onOpenStorage} itemCount={storageCount} />
+      </group>
+      <Spot position={[0, TRUSS_Y - 0.2, nd + 2.2]} target={[0, 1.6, nd]} angle={0.5} intensity={26} distance={8} color="#fff0dc" />
 
       {/* linke Wand: dunkle Holzlamellen mit Regalen */}
       <mesh position={[X0 - 0.01, ROOM_H / 2, zMid]} rotation={[0, Math.PI / 2, 0]}>
@@ -950,18 +968,22 @@ function WalkControls({ nd, obstacles }: { nd: number; obstacles: Rect2[] }) {
   return null
 }
 
-export function RoomScene({ room, walk = false, ...props }: RackModelProps & { room: RoomSettings; walk?: boolean }) {
+export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0, ...props }: RackModelProps & { room: RoomSettings; walk?: boolean; onOpenStorage?: () => void; storageCount?: number }) {
   const { W, D, H, lift } = rackDimensions(props.rack)
   const nd = Math.max(0.55, D + 0.12)
-  const nw = Math.max(0.95, W + 0.4)
+  // jede Nische bietet Platz für fünf Schränke dieser Größe nebeneinander
+  const slotW = Math.max(0.5, W) + 0.08
+  const nw = NICHE_SLOTS * slotW + 0.2
   // sehr hohe Wandschränke so weit absenken, dass sie in die Nische passen
   const dropY = lift > 0.2 ? Math.max(-lift + 0.05, Math.min(0, 3.0 - (lift + H))) : 0
   const top = lift + dropY + H
   const nh = Math.min(ROOM_H - 0.35, Math.max(2.4, top + 0.3))
-  const off = 1.12 + 0.55 + nw / 2
-  const niches: Niche[] = [{ x: -off, w: nw, h: nh }, { x: off, w: nw, h: nh }]
+  const off = NICHE_INNER + nw / 2
+  // Stellplatz 1 liegt jeweils an der Innenkante, also direkt neben der Pflanzenwand
+  const slots = (sign: number) => Array.from({ length: NICHE_SLOTS }, (_, k) => sign * (NICHE_INNER + 0.1 + slotW / 2 + k * slotW))
+  const niches: Niche[] = [{ x: -off, w: nw, h: nh, slots: slots(-1), slotW }, { x: off, w: nw, h: nh, slots: slots(1), slotW }]
   const rackNiche = room.niche === 'right' ? 1 : 0
-  const rackX = niches[rackNiche].x
+  const rackX = niches[rackNiche].slots[0]
   const z = D / 2 + 0.04
   const centerY = Math.min(lift + dropY + H / 2, 1.5)
   const obstacles = useMemo(() => studioObstacles(nd), [nd])
@@ -994,7 +1016,7 @@ export function RoomScene({ room, walk = false, ...props }: RackModelProps & { r
         <pointLight key={pz} position={[0, 4.2, pz]} intensity={2.4} distance={12} color="#ffd9b0" />
       ))}
       <Spot position={[rackX, TRUSS_Y - 0.3, nd + 2]} target={[rackX, 1.0, nd - 0.2]} angle={0.45} intensity={26} distance={8} color="#fff2e0" />
-      <Studio nd={nd} niches={niches} rackNiche={rackNiche} />
+      <Studio nd={nd} niches={niches} onOpenStorage={onOpenStorage} storageCount={storageCount} />
       <group position={[rackX, dropY, z]}>
         <RackModel {...props} />
         {lift < 0.2 && <ContactShadows position={[0, 0.004, 0]} opacity={0.55} scale={2.2} blur={2.2} far={1.2} color="#000" />}

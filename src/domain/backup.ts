@@ -1,4 +1,6 @@
 import type { HardwareModel, Rack } from './types'
+import type { StorageItem } from './storage'
+import { isStorageItemLike } from './storage'
 import { CATEGORY_LABELS, MOUNT_LABELS, RACK_HEIGHTS_U } from './types'
 
 export const BACKUP_FORMAT = 'rackmaster-backup'
@@ -7,6 +9,8 @@ export const BACKUP_VERSION = 1
 export interface BackupData {
   racks: Rack[]
   customHardware: HardwareModel[]
+  /** Lager-Inventar (Sideboard); fehlt in älteren Sicherungen */
+  storage?: StorageItem[]
 }
 
 export interface BackupFile extends BackupData {
@@ -114,6 +118,14 @@ export function parseBackup(text: string): ParseResult {
     if (ids.has(r.id)) return { ok: false, reason: `Schrank-ID „${r.id}“ ist doppelt.` }
     ids.add(r.id)
   }
+  let storage: StorageItem[] | undefined
+  if (raw.storage !== undefined) {
+    if (!Array.isArray(raw.storage)) return { ok: false, reason: 'Das Lager-Inventar ist ungültig.' }
+    for (const [i, it] of raw.storage.entries()) {
+      if (!isStorageItemLike(it)) return { ok: false, reason: `Lager-Eintrag ${i + 1}: ungültige Daten.` }
+    }
+    storage = raw.storage as StorageItem[]
+  }
   const hw = (raw.customHardware as HardwareModel[]).map((h) => ({ ...h, custom: true }))
-  return { ok: true, data: { racks: raw.racks as Rack[], customHardware: hw }, exportedAt: isStr(raw.exportedAt) ? raw.exportedAt : '' }
+  return { ok: true, data: { racks: raw.racks as Rack[], customHardware: hw, ...(storage ? { storage } : {}) }, exportedAt: isStr(raw.exportedAt) ? raw.exportedAt : '' }
 }

@@ -587,3 +587,18 @@ textarea { resize: vertical; }
 /* Laufmodus im Studio */
 .walk-hint { position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%); z-index: 3; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; animation: pop-in .25s var(--ease) both; pointer-events: none; }
 .walk-hint b { color: var(--text); font-weight: 600; }
+
+/* Lager-Inventar (Sideboard) */
+.storage-modal { width: min(1040px, 100%); }
+.storage-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0; }
+.storage-stats > div { background: var(--card-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 14px; display: grid; }
+.storage-stats b { font-size: 20px; }
+.storage-stats span { font-size: 12px; color: var(--muted); }
+.storage-toolbar { margin-bottom: 12px; flex-wrap: wrap; }
+.storage-toolbar input[type="search"] { flex: 1; min-width: 220px; }
+.storage-form h3 { margin: 4px 0 12px; }
+.table td .tiny { display: block; }
+.scene-tag { background: rgba(16,18,23,.86); border: 1px solid rgba(255,42,58,.55); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; pointer-events: none; backdrop-filter: blur(6px); }
+.usm-card .usm-thumb { height: 120px; border-radius: var(--radius-sm); background: linear-gradient(180deg, #1a1f24, #0f1215); display: grid; place-items: center; margin-bottom: 10px; }
+.lib-sub { margin-top: 28px; }
+.lib-sub h2 { font-size: 18px; }

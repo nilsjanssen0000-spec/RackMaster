@@ -42,3 +42,14 @@ describe('Backup', () => {
     expect(parseBackup(JSON.stringify(bad)).ok).toBe(false)
   })
 })
+
+describe('Sicherung mit Lager-Inventar', () => {
+  it('nimmt Lager-Einträge mit und prüft sie', () => {
+    const item = { id: 's1', name: 'Switch Reserve', category: 'network', quantity: 1, condition: 'gut', addedAt: '2026-12-10' }
+    const file = createBackup({ racks: [], customHardware: [], storage: [item as never] })
+    const r = parseBackup(JSON.stringify(file))
+    expect(r.ok && r.data.storage?.length).toBe(1)
+    expect(parseBackup(JSON.stringify({ ...file, storage: [{ id: 'x' }] })).ok).toBe(false)
+    expect(parseBackup(JSON.stringify({ ...file, storage: undefined })).ok).toBe(true)
+  })
+})

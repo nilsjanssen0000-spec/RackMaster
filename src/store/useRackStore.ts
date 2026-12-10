@@ -11,6 +11,8 @@ import { DEFAULT_COOLING } from '../domain/cooling'
 import { isValidIsoDate } from '../domain/inventory'
 import { mergeReadings, validateReading } from '../domain/monitoring'
 import { autoDistribute } from '../domain/powerDistribution'
+import type { StorageItem } from '../domain/storage'
+import { validateStorageItem } from '../domain/storage'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -60,6 +62,10 @@ interface RackState {
   room: RoomSettings
   setRoom: (patch: Partial<RoomSettings>) => void
   resetRoom: () => void
+  /** Lager-Inventar im Sideboard: Geräte, die nicht im Schrank verbaut sind */
+  storage: StorageItem[]
+  saveStorageItem: (item: StorageItem) => Result
+  removeStorageItem: (id: string) => void
 
   saveUser: (user: AppUser) => Result
   deleteUser: (id: string) => Result
@@ -101,7 +107,7 @@ interface RackState {
 
   saveCustomHardware: (hw: HardwareModel) => Result
   /** Ersetzt alle Daten, z. B. beim Einspielen einer Sicherung */
-  replaceAll: (racks: Rack[], customHardware: HardwareModel[]) => void
+  replaceAll: (racks: Rack[], customHardware: HardwareModel[], storage?: StorageItem[]) => void
   /** Setzt auf den Auslieferungszustand mit Demo-Schrank zurück */
   resetToDemo: () => void
   deleteCustomHardware: (id: string) => Result
@@ -291,6 +297,19 @@ export const useRackStore = create<RackState>()(
         room: { ...DEFAULT_ROOM },
         setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', ...patch } })),
         resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled } })),
+        storage: [],
+        saveStorageItem: (item) => {
+          const err = validateStorageItem(item)
+          if (err) return { ok: false, reason: err }
+          const clean: StorageItem = { ...item, name: item.name.trim(), id: item.id || newId() }
+          set((s) => ({
+            storage: s.storage.some((i) => i.id === clean.id)
+              ? s.storage.map((i) => (i.id === clean.id ? clean : i))
+              : [...s.storage, clean],
+          }))
+          return { ok: true, id: clean.id }
+        },
+        removeStorageItem: (id) => set((s) => ({ storage: s.storage.filter((i) => i.id !== id) })),
 
         saveUser: (user) => {
           const s = get()
@@ -583,8 +602,8 @@ export const useRackStore = create<RackState>()(
           return { ok: true, id: item.id }
         },
 
-        replaceAll: (racks, customHardware) =>
-          set({ racks, customHardware, activeRackId: racks[0]?.id ?? null, selectedDeviceId: null }),
+        replaceAll: (racks, customHardware, storage) =>
+          set((s) => ({ racks, customHardware, storage: storage ?? s.storage, activeRackId: racks[0]?.id ?? null, selectedDeviceId: null })),
 
         resetToDemo: () => {
           const demo = demoRack()
@@ -621,7 +640,7 @@ export const useRackStore = create<RackState>()(
       name: 'rackmaster-v1',
       version: 1,
       storage: createJSONStorage(storageOrMemory),
-      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName, room: s.room }),
+      partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName, room: s.room, storage: s.storage }),
     },
   ),
 )

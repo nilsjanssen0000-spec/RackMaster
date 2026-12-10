@@ -3,6 +3,7 @@ import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
 import { RoomControls } from '../components/RoomControls'
+import { StorageDialog } from '../components/StorageDialog'
 import { computePower, computeStats, deviceName, extendKind, usableDepthMm, validateRack } from '../domain/rackLogic'
 import type { BaseType, DoorType, MountInch, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
@@ -36,6 +37,8 @@ export function RackDesigner() {
 
   const [doorsOpen, setDoorsOpen] = useState(false)
   const [walk, setWalk] = useState(false)
+  const [storageOpen, setStorageOpen] = useState(false)
+  const storageCount = useRackStore((s) => s.storage.length)
   const [showWalls, setShowWalls] = useState(true)
   const [tab, setTab] = useState<'config' | 'add'>('config')
   const [message, setMessage] = useState<string | null>(null)
@@ -212,10 +215,11 @@ export function RackDesigner() {
         )}
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
-            ? <RoomScene room={room} walk={walk} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
+            ? <RoomScene room={room} walk={walk} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
         {room.enabled && <RoomControls />}
+        {storageOpen && <StorageDialog onClose={() => setStorageOpen(false)} />}
         <div className="viewport-stats" aria-live="polite">
           <span><b>{stats.usedU}</b>/{c.heightU} U belegt</span>
           <span className={`pw-${power.status}`}><b>{fmtInt(power.totalW)}</b> W von {fmtInt(power.capacityW)} W</span>

@@ -12,6 +12,7 @@ export function Settings() {
   const racks = useRackStore((s) => s.racks)
   const customHardware = useRackStore((s) => s.customHardware)
   const replaceAll = useRackStore((s) => s.replaceAll)
+  const storage = useRackStore((s) => s.storage)
   const resetToDemo = useRackStore((s) => s.resetToDemo)
   const companyName = useRackStore((s) => s.companyName)
   const setCompanyName = useRackStore((s) => s.setCompanyName)
@@ -22,7 +23,7 @@ export function Settings() {
   const storedBytes = new Blob([localStorage.getItem('rackmaster-v1') ?? '']).size
 
   const exportBackup = () => {
-    const file = createBackup({ racks, customHardware })
+    const file = createBackup({ racks, customHardware, storage })
     const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -39,10 +40,10 @@ export function Settings() {
     const result = parseBackup(await file.text())
     if (fileRef.current) fileRef.current.value = ''
     if (!result.ok) return setNotice({ kind: 'error', text: result.reason })
-    const { racks: r, customHardware: h } = result.data
+    const { racks: r, customHardware: h, storage: st } = result.data
     const when = result.exportedAt ? ` vom ${new Date(result.exportedAt).toLocaleString('de-DE')}` : ''
     if (!window.confirm(`Sicherung${when} einspielen? ${r.length} Schränke und ${h.length} eigene Komponenten ersetzen alle aktuellen Daten.`)) return
-    replaceAll(r, h)
+    replaceAll(r, h, st)
     setNotice({ kind: 'ok', text: `Sicherung eingespielt: ${r.length} Schränke, ${h.length} eigene Komponenten.` })
   }
 
@@ -62,6 +63,7 @@ export function Settings() {
             <div><dt>Schränke</dt><dd>{racks.length}</dd></div>
             <div><dt>Geräte</dt><dd>{deviceCount}</dd></div>
             <div><dt>Eigene Komponenten</dt><dd>{customHardware.length}</dd></div>
+            <div><dt>Lager (Sideboard)</dt><dd>{storage.length} Positionen</dd></div>
             <div><dt>Speicher</dt><dd>{fmtInt(storedBytes / 1024)} KB</dd></div>
           </dl>
           <p className="muted small">Die Daten liegen nur in diesem Browser bzw. dieser App. Erstelle regelmäßig eine Sicherung, um sie zu übertragen oder vor Verlust zu schützen.</p>
