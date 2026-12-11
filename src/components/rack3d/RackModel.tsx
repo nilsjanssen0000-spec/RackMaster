@@ -135,6 +135,8 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   })
   const click = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
+    // nur echter Linksklick, kein Ende einer Kamera-Drehung oder Rechtsklick
+    if (e.delta > 4 || e.nativeEvent.button !== 0 || e.nativeEvent.ctrlKey) return
     onSelect(device.id)
   }
   const dbl = (e: ThreeEvent<MouseEvent>) => {
@@ -307,7 +309,7 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
   ]
 
   return (
-    <group onPointerMissed={() => onSelect(null)}>
+    <group onPointerMissed={(e) => { if (e.button === 0) onSelect(null) }}>
       {/* Rahmen */}
       {posts.map(([x, z], i) => (
         <Box key={i} size={[POST, H, POST]} position={[x, cx, z]} />

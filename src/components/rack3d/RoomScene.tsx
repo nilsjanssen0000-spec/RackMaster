@@ -1,4 +1,4 @@
-import { ContactShadows, OrbitControls, RoundedBox } from '@react-three/drei'
+import { ContactShadows, RoundedBox } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
@@ -14,6 +14,8 @@ import { Gallery } from './Gallery'
 import { GAL_Y, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
 import { Garden } from './GardenScene'
+import { CameraRig } from './CameraRig'
+import type { Vec3 } from '../../domain/cameraMath'
 
 /*
  * Modelliertes Studio (Maße in Metern), angelehnt an Nils' Vorlage: dunkle Holzlamellen, rote
@@ -574,7 +576,39 @@ function studioObstacles(nd: number): Rect2[] {
   return out
 }
 
+/** Weicher Lichtfleck auf dem Boden (additiv), ersetzt teure Spotlights */
+function useLightPoolTexture() {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 256
+    c.height = 256
+    const g = c.getContext('2d')!
+    const gr = g.createRadialGradient(128, 128, 0, 128, 128, 128)
+    gr.addColorStop(0, 'rgba(255,226,190,0.55)')
+    gr.addColorStop(0.35, 'rgba(255,214,170,0.32)')
+    gr.addColorStop(0.7, 'rgba(255,205,160,0.10)')
+    gr.addColorStop(1, 'rgba(255,200,150,0)')
+    g.fillStyle = gr
+    g.fillRect(0, 0, 256, 256)
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  useEffect(() => () => tex.dispose(), [tex])
+  return tex
+}
+
+function LightPool({ x, z, y, r, tex }: { x: number; z: number; y: number; r: number; tex: THREE.Texture }) {
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[x, y, z]} renderOrder={1}>
+      <planeGeometry args={[r * 2, r * 2]} />
+      <meshBasicMaterial map={tex} transparent blending={THREE.AdditiveBlending} depthWrite={false} toneMapped={false} />
+    </mesh>
+  )
+}
+
 function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: number; niches: Niche[]; gallery: GalleryGeo; onOpenStorage?: () => void; storageCount: number }) {
+  const pool = useLightPoolTexture()
   const layout = studioLayout(nd)
   const floorSize = useMemo(() => [X1 - X0, nd + ROOM_LEN] as [number, number], [nd])
   const oak = useOakFloorTexture(floorSize)
@@ -615,7 +649,8 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       ))}
       {/* Lichtkegel einiger Downlights auf dem Boden */}
       {[[-3.5, nd + 3.5], [3.5, nd + 3.5], [-3.5, nd + 8.5], [3.5, nd + 8.5], [X0 + 1.6, nd + 3.2], [X1 - 1.6, nd + 3], [-3.2, zFront - 1.5], [3.5, nd + 13], [X1 - 3, nd + 8.2], [-6, zFront - 1.4], [4.5, zFront - 1.4]].map(([dx, dz], i) => (
-        <Spot key={i} position={[dx, dz > gallery.g0 ? GAL_Y + 2.6 : ROOM_H - 0.05, dz]} target={[dx, 0, dz]} angle={0.32} intensity={40} distance={9} color="#ffe4c4" />
+        // vorberechneter Lichtkegel statt echter Spotlights: gleiche Wirkung, kostet fast keine Leistung
+        <LightPool key={i} x={dx} z={dz} y={dz > gallery.g0 ? 0.004 : 0.003} r={dz > gallery.g0 ? 1.2 : 1.6} tex={pool} />
       ))}
       {/* abgehängte Deckenkante an Stirn- und Lamellenwand, darunter rote LED */}
       <Box position={[0, ROOM_H - 0.12, nd + 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
@@ -776,23 +811,14 @@ function roomBounds(nd: number) {
   return { x0: X0 + 0.15, x1: X1 - 0.15, z0: nd, z1: nd + ROOM_LEN }
 }
 
-/** Kamera bleibt beim Drehen/Zoomen im Raum */
-function KeepInside({ nd }: { nd: number }) {
-  const b = roomBounds(nd)
-  useFrame((state) => {
-    const p = state.camera.position
-    p.x = THREE.MathUtils.clamp(p.x, b.x0 + 0.1, b.x1 - 0.1)
-    p.z = THREE.MathUtils.clamp(p.z, b.z0 + 0.1, b.z1 - 0.1)
-    p.y = THREE.MathUtils.clamp(p.y, 0.3, ROOM_H - 0.3)
-  })
-  return null
-}
-
 /** Laufmodus: WASD/Pfeiltasten laufen, Maus ziehen zum Umsehen, Shift schneller. Wände und Möbel sind Hindernisse, die Treppe führt auf die Galerie. */
 function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles: Rect2[]; upper: Rect2[]; gallery: GalleryGeo }) {
   const get = useThree((st) => st.get)
   const keys = useRef<Record<string, boolean>>({})
   const look = useRef({ yaw: 0, pitch: 0 })
+  // Sollblickrichtung (Maus/Tasten) und geglättete Laufgeschwindigkeit
+  const aim = useRef({ yaw: 0, pitch: 0 })
+  const vel = useRef({ x: 0, z: 0 })
   const level = useRef(0)
   useEffect(() => {
     // Blickrichtung der bisherigen Kamera übernehmen, auf Augenhöhe gehen
@@ -800,6 +826,8 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
     const dir = new THREE.Vector3()
     camera.getWorldDirection(dir)
     look.current = { yaw: Math.atan2(-dir.x, -dir.z), pitch: 0 }
+    aim.current = { ...look.current }
+    vel.current = { x: 0, z: 0 }
     level.current = camera.position.y > GAL_Y + 0.5 && camera.position.z > gallery.g0 ? GAL_Y : 0
     const isField = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName)
     const down = (e: KeyboardEvent) => {
@@ -811,18 +839,20 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
     const blur = () => { keys.current = {} }
     let drag: { x: number; y: number } | null = null
     const el = gl.domElement
-    const pd = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY } }
+    const pd = (e: PointerEvent) => { if (e.button === 0 || e.button === 2) drag = { x: e.clientX, y: e.clientY } }
     const pm = (e: PointerEvent) => {
       if (!drag) return
-      look.current.yaw -= (e.clientX - drag.x) * 0.004
-      look.current.pitch = THREE.MathUtils.clamp(look.current.pitch - (e.clientY - drag.y) * 0.004, -1.2, 1.2)
+      aim.current.yaw -= (e.clientX - drag.x) * 0.0042
+      aim.current.pitch = THREE.MathUtils.clamp(aim.current.pitch - (e.clientY - drag.y) * 0.0042, -1.2, 1.2)
       drag = { x: e.clientX, y: e.clientY }
     }
+    const menu = (e: Event) => e.preventDefault()
     const pu = () => { drag = null }
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
     window.addEventListener('blur', blur)
     el.addEventListener('pointerdown', pd)
+    el.addEventListener('contextmenu', menu)
     window.addEventListener('pointermove', pm)
     window.addEventListener('pointerup', pu)
     return () => {
@@ -830,6 +860,7 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
       window.removeEventListener('keyup', up)
       window.removeEventListener('blur', blur)
       el.removeEventListener('pointerdown', pd)
+      el.removeEventListener('contextmenu', menu)
       window.removeEventListener('pointermove', pm)
       window.removeEventListener('pointerup', pu)
     }
@@ -858,25 +889,38 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
       if (w.__rmCam) {
         const [cx, cz, cy, cp, lv] = w.__rmCam
         level.current = lv ? GAL_Y : 0
-        camera.position.set(cx, level.current + EYE_H, cz); l.yaw = cy; l.pitch = cp ?? 0; w.__rmCam = undefined
+        camera.position.set(cx, level.current + EYE_H, cz); l.yaw = cy; l.pitch = cp ?? 0; aim.current = { yaw: cy, pitch: cp ?? 0 }; w.__rmCam = undefined
       }
     }
-    if (k.ArrowLeft || k.KeyQ) l.yaw += dt * 1.8
-    if (k.ArrowRight || k.KeyE) l.yaw -= dt * 1.8
+    const t = Math.min(dt, 0.1)
+    const a = aim.current
+    if (k.ArrowLeft || k.KeyQ) a.yaw += t * 1.8
+    if (k.ArrowRight || k.KeyE) a.yaw -= t * 1.8
+    // Blick weich nachführen (bildratenunabhängig)
+    const lk = 1 - Math.exp(-t / 0.045)
+    l.yaw += (a.yaw - l.yaw) * lk
+    l.pitch += (a.pitch - l.pitch) * lk
     const f = (k.KeyW || k.ArrowUp ? 1 : 0) - (k.KeyS || k.ArrowDown ? 1 : 0)
     const r = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0)
     const p = camera.position
-    if (f || r) {
-      const speed = (k.ShiftLeft || k.ShiftRight ? 4.5 : 2.2) * Math.min(dt, 0.05)
-      const len = Math.hypot(f, r)
-      const fx = -Math.sin(l.yaw), fz = -Math.cos(l.yaw)
-      const dx = ((fx * f + -fz * r) / len) * speed
-      const dz = ((fz * f + fx * r) / len) * speed
+    // Wunschgeschwindigkeit, sanft beschleunigen und abbremsen
+    const speed = k.ShiftLeft || k.ShiftRight ? 4.5 : 2.2
+    const len = Math.hypot(f, r) || 1
+    const fx = -Math.sin(l.yaw), fz = -Math.cos(l.yaw)
+    const wx = ((fx * f + -fz * r) / len) * speed
+    const wz = ((fz * f + fx * r) / len) * speed
+    const vk = 1 - Math.exp(-t / 0.11)
+    const v = vel.current
+    v.x += (wx - v.x) * vk
+    v.z += (wz - v.z) * vk
+    if (Math.abs(v.x) + Math.abs(v.z) > 1e-4) {
+      const dx = v.x * t
+      const dz = v.z * t
       // getrennt pro Achse, damit man an Hindernissen entlanggleitet
       const ax = step(p.x + dx, p.z)
-      if (ax !== null) { p.x += dx; level.current = ax }
+      if (ax !== null) { p.x += dx; level.current = ax } else v.x = 0
       const az = step(p.x, p.z + dz)
-      if (az !== null) { p.z += dz; level.current = az }
+      if (az !== null) { p.z += dz; level.current = az } else v.z = 0
     }
     // aus einem Hindernis heraus (z. B. beim Umschalten) in die Raummitte
     if (step(p.x, p.z) === null) {
@@ -908,12 +952,12 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
       position={[place.x, dropY + (dragging ? 0.03 : 0), place.z]}
       rotation={[0, THREE.MathUtils.degToRad(place.rotDeg), 0]}
       onPointerDown={(e) => {
-        if (!moveMode) return
+        if (!moveMode || e.nativeEvent.button !== 0) return
         e.stopPropagation()
         onGrab(rack.id, e.point)
       }}
       onClick={(e) => {
-        if (moveMode || active || e.delta > 5) return
+        if (moveMode || active || e.delta > 4 || e.nativeEvent.button !== 0 || e.nativeEvent.ctrlKey) return
         e.stopPropagation()
         onActivate(rack.id)
       }}
@@ -925,10 +969,11 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
         rack={rack}
         selectedId={active ? props.selectedId : null}
         errorDeviceIds={active ? props.errorDeviceIds : new Set()}
-        onSelect={active && !moveMode ? props.onSelect : () => { if (!moveMode) onActivate(rack.id) }}
+        onSelect={active && !moveMode ? props.onSelect : (id) => { if (id && !moveMode) onActivate(rack.id) }}
         onToggleExtend={active ? props.onToggleExtend : undefined}
       />
-      {lift < 0.2 && <ContactShadows position={[0, 0.004, 0]} opacity={0.55} scale={2.2} blur={2.2} far={1.2} color="#000" />}
+      {/* Kontaktschatten nur einmal berechnen (bewegt sich mit dem Schrank mit), statt jedes Bild neu */}
+      {lift < 0.2 && <ContactShadows frames={1} position={[0, 0.004, 0]} opacity={0.55} scale={2.2} blur={2.2} far={1.2} color="#000" resolution={256} />}
       {(active || dragging) && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006 - dropY, 0]}>
           <ringGeometry args={[Math.max(W, D) * 0.62, Math.max(W, D) * 0.62 + 0.025, 48]} />
@@ -972,8 +1017,13 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
   const rackX = active.x
   const act = sizes.find((s) => s.id === props.rack.id)
   const centerY = Math.min((act?.lift ?? 0) + (act?.H ?? 2) / 2, 1.5)
+  const focusTarget = useMemo<Vec3>(() => [active.x, centerY, active.z + 0.8], [active.x, active.z, centerY])
+  const focus = useMemo(() => ({ key: props.rack.id, target: focusTarget }), [props.rack.id, focusTarget])
+  const camBounds = useMemo(() => ({ x0: X0 + 0.15, x1: X1 - 0.15, y0: 0.2, y1: ROOM_H - 0.2, z0: nd + 0.05, z1: nd + ROOM_LEN - 0.05 }), [nd])
   const [drag, setDrag] = useState<{ id: string; dx: number; dz: number; x: number; z: number } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  // Schattenkarte nur neu zeichnen, wenn sich im Raum etwas bewegt (statt in jedem Bild)
+  const shadowStamp = `${racks.length}|${[...places.values()].map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)},${p.rotDeg}`).join(';')}|${drag ? `${drag.x.toFixed(2)},${drag.z.toFixed(2)}` : ''}|${props.doorsOpen}|${props.rack.id}|${props.rack.devices.length}|${props.rack.updatedAt}`
   const obstacles = useMemo(() => {
     const list = [...studioObstacles(nd), ...galleryObstacles(gallery).ground]
     for (const s of sizes) {
@@ -1017,13 +1067,14 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     <>
     <Canvas
       shadows
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       camera={{ position: [rackX < 0 ? -4.5 : -2, 2.0, nd + 9.5], fov: 60, near: 0.05, far: 300 }}
-      gl={{ preserveDrawingBuffer: true, antialias: true, toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
+      gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       fallback={<div className="canvas-fallback">WebGL wird von diesem Browser nicht unterstützt.</div>}
     >
       <color attach="background" args={['#0b0c10']} />
       <SceneEnvironment />
+      <ShadowsOnDemand stamp={shadowStamp} />
       <hemisphereLight args={['#ffe2c8', '#3a302a', 0.75]} />
       <ambientLight intensity={0.36} color="#ffe6cc" />
       <directionalLight
@@ -1079,23 +1130,37 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
         <WalkControls nd={nd} obstacles={obstacles} upper={upper} gallery={gallery} />
       ) : (
         <>
-          <OrbitControls
-            makeDefault
+          <CameraRig
+            bounds={camBounds}
+            initialTarget={focusTarget}
+            focus={focus}
             enabled={!drag}
-            target={[rackX < 0 ? 0 : 1.6, centerY + 0.2, nd + 1]}
-            minDistance={1}
-            maxDistance={16}
-            minPolarAngle={0.3}
-            maxPolarAngle={Math.PI / 2 - 0.04}
-            enableDamping
           />
-          <KeepInside nd={nd} />
         </>
       )}
     </Canvas>
     {notice && <div className="room-notice glass" role="status">{notice}</div>}
     </>
   )
+}
+
+/** Schatten nur bei Änderungen aktualisieren; danach noch kurz weiter (Türen und Auszüge animieren) */
+function ShadowsOnDemand({ stamp }: { stamp: string }) {
+  const get = useThree((s) => s.get)
+  const frames = useRef(90)
+  useEffect(() => {
+    const { gl } = get()
+    gl.shadowMap.autoUpdate = false
+    gl.shadowMap.needsUpdate = true
+    return () => { gl.shadowMap.autoUpdate = true }
+  }, [get])
+  useEffect(() => { frames.current = 90 }, [stamp])
+  useFrame((state) => {
+    if (frames.current <= 0) return
+    frames.current -= 1
+    state.gl.shadowMap.needsUpdate = true
+  })
+  return null
 }
 
 /** Dezente Umgebungs-Map für realistischere Reflexionen (Chrom, Glas, Lack) */
