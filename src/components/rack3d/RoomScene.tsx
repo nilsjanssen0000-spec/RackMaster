@@ -15,6 +15,8 @@ import { GAL_Y, floorAt, galleryGeometry, galleryObstacles } from '../../domain/
 import type { GalleryGeo } from '../../domain/galleryLayout'
 import { Garden } from './GardenScene'
 import { CameraRig } from './CameraRig'
+import { StorageWall, WorkbenchIsland } from './Workshop'
+import { ISLAND, SHELF_RUN } from './workshopSize'
 import type { Vec3 } from '../../domain/cameraMath'
 
 /*
@@ -61,48 +63,6 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 
 
 /** Pflanzenbild (Moos und Blüten) für die Stirnwand */
-function usePlantArtTexture() {
-  return useMemo(() => canvasTex(1024, 560, (g) => {
-    g.fillStyle = '#16301a'
-    g.fillRect(0, 0, 1024, 560)
-    const rnd = seeded(77)
-    const greens = ['#1f5a2a', '#2f7a33', '#4f9a3a', '#7fbf4a', '#215c3d', '#3f8f5f', '#9ccf5a']
-    for (let i = 0; i < 900; i++) {
-      g.save()
-      g.translate(rnd() * 1024, rnd() * 560)
-      g.rotate(rnd() * Math.PI)
-      g.fillStyle = greens[Math.floor(rnd() * greens.length)]
-      g.beginPath()
-      g.ellipse(0, 0, 8 + rnd() * 34, 3 + rnd() * 10, 0, 0, Math.PI * 2)
-      g.fill()
-      g.restore()
-    }
-    const blooms = ['#e0245e', '#ff6a1a', '#ffc23f', '#8e44ad', '#c2185b', '#ff3d7f', '#b34dff', '#ff8c42']
-    for (let i = 0; i < 70; i++) {
-      const x = rnd() * 1024
-      const y = rnd() * 560
-      const r = 14 + rnd() * 30
-      const col = blooms[Math.floor(rnd() * blooms.length)]
-      const petals = 6 + Math.floor(rnd() * 6)
-      for (let k = 0; k < petals; k++) {
-        const a = (k / petals) * Math.PI * 2
-        g.fillStyle = col
-        g.beginPath()
-        g.ellipse(x + Math.cos(a) * r * 0.55, y + Math.sin(a) * r * 0.55, r * 0.5, r * 0.22, a, 0, Math.PI * 2)
-        g.fill()
-      }
-      g.fillStyle = '#ffe08a'
-      g.beginPath()
-      g.arc(x, y, r * 0.18, 0, Math.PI * 2)
-      g.fill()
-    }
-    const vig = g.createRadialGradient(512, 280, 200, 512, 280, 620)
-    vig.addColorStop(0, 'rgba(0,0,0,0)')
-    vig.addColorStop(1, 'rgba(0,0,0,.35)')
-    g.fillStyle = vig
-    g.fillRect(0, 0, 1024, 560)
-  }), [])
-}
 
 /** Bildschirminhalte: Farbverlauf, Code-Editor, Diagramm */
 function useScreenTextures() {
@@ -554,13 +514,16 @@ function studioLayout(nd: number) {
     { pos: [-3.2, 0, zFront - 0.55], rot: Math.PI, width: 3.0 },
   ]
   const lounge = { pos: [X1 - 3.0, 0, nd + 8.2] as [number, number, number], rot: -0.5 }
-  return { zFront, desks, lounge }
+  // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
+  const island: [number, number, number] = [0.5, 0, nd + 7.0]
+  const storage: [number, number] = [3.6, zFront]
+  return { zFront, desks, lounge, island, storage }
 }
 
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
 export type Rect2 = [number, number, number, number]
 function studioObstacles(nd: number): Rect2[] {
-  const { desks, lounge } = studioLayout(nd)
+  const { desks, lounge, island, storage } = studioLayout(nd)
   const out: Rect2[] = desks.map((d) => {
     // Tisch (Breite × 0,8 m) plus Stuhl davor (bis 1,1 m)
     const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 1.1], [d.width / 2, 1.1]].map(([x, z]) => [
@@ -571,6 +534,8 @@ function studioObstacles(nd: number): Rect2[] {
   })
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
+  out.push([island[0] - ISLAND.w / 2 - 0.1, island[0] + ISLAND.w / 2 + 0.1, island[2] - ISLAND.d / 2 - 0.95, island[2] + ISLAND.d / 2 + 0.95])
+  out.push([storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]])
   // Pflanze neben dem Treppenantritt
   out.push([X0 + 1.75, X0 + 2.25, nd + 5.75, nd + 6.25])
   return out
@@ -612,7 +577,6 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
   const layout = studioLayout(nd)
   const floorSize = useMemo(() => [X1 - X0, nd + ROOM_LEN] as [number, number], [nd])
   const oak = useOakFloorTexture(floorSize)
-  const art = usePlantArtTexture()
   const screens = useScreenTextures()
   const wallTex = useNoiseTexture(WALL, 0.025, 4)
   const zFront = layout.zFront
@@ -769,13 +733,9 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       ))}
       <Plant position={[-5.2, 0, zFront - 0.5]} height={1.6} seed={12} />
       <Plant position={[-1.2, 0, zFront - 0.5]} height={1.3} seed={14} />
-      <group position={[3.5, 2.0, zFront]} rotation={[0, Math.PI, 0]}>
-        <Box position={[0, 0, 0.025]} size={[3.0, 1.7, 0.05]} color="#15110e" />
-        <mesh position={[0, 0, 0.052]}>
-          <planeGeometry args={[2.88, 1.58]} />
-          <meshStandardMaterial map={art} roughness={0.9} emissiveMap={art} emissive="#ffffff" emissiveIntensity={0.18} />
-        </mesh>
-      </group>
+      {/* Server-Werkstatt: Regalwand mit Lagerboxen und 3D-Drucker unter der Galerie, Werkbank-Insel im Raum */}
+      <StorageWall position={[layout.storage[0], 0, zFront]} rotation={Math.PI} />
+      <WorkbenchIsland position={layout.island} />
 
       <Lounge position={layout.lounge.pos} rotation={layout.lounge.rot} />
       <Truss x={-2.2} z0={nd + 1} z1={gallery.g0 - 0.4} heads={6} />

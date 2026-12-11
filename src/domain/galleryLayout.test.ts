@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { GAL_Y, floorAt, galleryGeometry, galleryObstacles } from './galleryLayout'
+import { GAL_Y, STEPS, TREAD, floorAt, galleryGeometry, galleryObstacles } from './galleryLayout'
 
 describe('Galerie', () => {
   const g = galleryGeometry(-8, 8, 16)
 
-  it('liegt 5,5 m tief an der Rückwand auf 3,4 m', () => {
-    expect(GAL_Y).toBe(3.4)
+  it('liegt 5,5 m tief an der Rückwand auf 3,8 m', () => {
+    expect(GAL_Y).toBe(3.8)
+    // Treppe steiler als 40°
+    expect(Math.atan2(GAL_Y / STEPS, TREAD)).toBeGreaterThan((40 * Math.PI) / 180)
     expect(g.z1 - g.g0).toBeCloseTo(5.5)
   })
 

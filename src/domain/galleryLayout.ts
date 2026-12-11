@@ -2,11 +2,11 @@
  * Galerie (Empore) im Studio: Maße und Laufhöhen, UI-unabhängig. Maße in Metern.
  */
 
-export const GAL_Y = 3.4
+export const GAL_Y = 3.8
 export const GAL_DEPTH = 5.5
 export const DECK = 0.28
-export const STEPS = 18
-export const TREAD = 0.28
+export const STEPS = 20
+export const TREAD = 0.2
 export const STAIR_W = 1.15
 
 /** [xMin, xMax, zMin, zMax] */
