@@ -11,7 +11,7 @@ import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
 import { PlantWall, USM_DEPTH, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
 import { Gallery } from './Gallery'
-import { GAL_Y, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
+import { GAL_DEPTH, GAL_Y, PODIUM_H, PODIUM_STEPS, PODIUM_TREAD, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
 import { Garden } from './GardenScene'
 import { CameraRig } from './CameraRig'
@@ -502,18 +502,18 @@ const PLANT_Y = 1.98
 const SIDEBOARD_SCALE = 1.15
 const SIDEBOARD_W = 3 * USM_ELEMENT_W * SIDEBOARD_SCALE
 
+/** Pflanzen an der Rückwand zwischen den Arbeitsplätzen */
+const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 6.4]
+
 interface DeskPlace { pos: [number, number, number]; rot: number; width: number }
 
 /** Möblierung abhängig von der Nischentiefe (auch für die Kollision im Laufmodus) */
 function studioLayout(nd: number) {
   const zFront = nd + ROOM_LEN
-  const desks: DeskPlace[] = [
-    { pos: [X0 + 0.55, 0, nd + 3.2], rot: Math.PI / 2, width: 2.8 },
-    { pos: [X1 - 0.9, 0, nd + 3.0], rot: -Math.PI / 2, width: 2.4 },
-    // zusätzlicher Arbeitsplatz an der bisher leeren Rückseite
-    { pos: [-3.2, 0, zFront - 0.55], rot: Math.PI, width: 3.0 },
-  ]
-  const lounge = { pos: [X1 - 3.0, 0, nd + 8.2] as [number, number, number], rot: -0.5 }
+  // Büro mit drei Arbeitsplätzen auf dem Holzpodest unter der Galerie, an der Rückwand
+  const desks: DeskPlace[] = [-6.2, -1.2, 3.8].map((x) => ({ pos: [x, PODIUM_H, zFront - 0.55] as [number, number, number], rot: Math.PI, width: 2.8 }))
+  // Lounge vor dem Podest an der Glasfront
+  const lounge = { pos: [X1 - 3.0, 0, nd + 3.6] as [number, number, number], rot: -0.5 }
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
   // Werkstatt oben auf der Galerie: Insel rechts, Regalwand links an der Rückwand (Ursprung am Galerieboden)
   const island: [number, number, number] = [4.2, 0, zFront - 2.75]
@@ -524,7 +524,7 @@ function studioLayout(nd: number) {
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
 export type Rect2 = [number, number, number, number]
 function studioObstacles(nd: number): Rect2[] {
-  const { desks, lounge } = studioLayout(nd)
+  const { desks, lounge, zFront } = studioLayout(nd)
   const out: Rect2[] = desks.map((d) => {
     // Tisch (Breite × 0,8 m) plus Stuhlbereich davor (bis 0,95 m)
     const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 0.95], [d.width / 2, 0.95]].map(([x, z]) => [
@@ -536,7 +536,9 @@ function studioObstacles(nd: number): Rect2[] {
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
   // Pflanze neben dem Treppenantritt
-  out.push([X0 + 1.75, X0 + 2.25, nd + 5.75, nd + 6.25])
+  out.push([X0 + 1.75, X0 + 2.25, nd + 2.75, nd + 3.25])
+  // Pflanzen zwischen den Arbeitsplätzen
+  for (const x of BACK_PLANTS_X) out.push([x - 0.25, x + 0.25, zFront - 0.75, zFront - 0.25])
   return out
 }
 
@@ -611,9 +613,9 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         </mesh>
       ))}
       {/* Lichtkegel einiger Downlights auf dem Boden */}
-      {[[-3.5, nd + 3.5], [3.5, nd + 3.5], [-3.5, nd + 8.5], [3.5, nd + 8.5], [X0 + 1.6, nd + 3.2], [X1 - 1.6, nd + 3], [-3.2, zFront - 1.5], [3.5, nd + 13], [X1 - 3, nd + 8.2], [-6, zFront - 1.4], [4.5, zFront - 1.4]].map(([dx, dz], i) => (
+      {[[-3.5, nd + 3.5], [3.5, nd + 3.5], [-3.5, nd + 6.2], [X1 - 3, nd + 3.6], [-6.2, zFront - 1.5], [-1.2, zFront - 1.5], [3.8, zFront - 1.5], [-3.7, gallery.g0 + 1.6], [1.3, gallery.g0 + 1.6], [6.4, gallery.g0 + 1.6]].map(([dx, dz], i) => (
         // vorberechneter Lichtkegel statt echter Spotlights: gleiche Wirkung, kostet fast keine Leistung
-        <LightPool key={i} x={dx} z={dz} y={dz > gallery.g0 ? 0.004 : 0.003} r={dz > gallery.g0 ? 1.2 : 1.6} tex={pool} />
+        <LightPool key={i} x={dx} z={dz} y={dz > gallery.podium.zTop ? PODIUM_H + 0.004 : 0.003} r={dz > gallery.g0 ? 1.2 : 1.6} tex={pool} />
       ))}
       {/* abgehängte Deckenkante an Stirn- und Lamellenwand, darunter rote LED */}
       <Box position={[0, ROOM_H - 0.12, nd + 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
@@ -680,19 +682,14 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       {slatXs.map((z, i) => <Box key={i} position={[X0 + 0.03, ROOM_H / 2, z]} size={[0.05, ROOM_H, 0.055]} color={i % 7 === 3 ? '#33281f' : SLAT} roughness={0.65} />)}
       {[1.55, 2.15].map((y, k) => (
         <group key={y}>
-          <Box position={[X0 + 0.22, y, nd + 2.8 + k * 0.3]} size={[0.34, 0.04, 1.6]} color={WALNUT} />
-          <Strip position={[X0 + 0.3, y - 0.025, nd + 2.8 + k * 0.3]} size={[0.01, 0.006, 1.55]} intensity={3} />
-          <Hanging position={[X0 + 0.22, y + 0.02, nd + 2.3 + k * 0.9]} />
-          <Box position={[X0 + 0.2, y + 0.1, nd + 3.2]} size={[0.16, 0.16, 0.16]} color="#2a2522" />
+          <Box position={[X0 + 0.22, y, nd + 1.7 + k * 0.3]} size={[0.34, 0.04, 1.6]} color={WALNUT} />
+          <Strip position={[X0 + 0.3, y - 0.025, nd + 1.7 + k * 0.3]} size={[0.01, 0.006, 1.55]} intensity={3} />
+          <Hanging position={[X0 + 0.22, y + 0.02, nd + 1.2 + k * 0.9]} />
+          <Box position={[X0 + 0.2, y + 0.1, nd + 2.1]} size={[0.16, 0.16, 0.16]} color="#2a2522" />
         </group>
       ))}
-      <Desk position={layout.desks[0].pos} rotation={layout.desks[0].rot} screens={[screens.code, screens.wave, screens.chart]} seed={1} width={layout.desks[0].width} />
-      <mesh position={[X0 + 1.6, 0.006, nd + 3.2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[2.0, 3.0]} />
-        <meshStandardMaterial color="#3a3835" roughness={1} />
-      </mesh>
       <Plant position={[X0 + 0.45, 0, nd + 0.6]} height={1.5} seed={3} />
-      <Plant position={[X0 + 2.0, 0, nd + 6.0]} height={1.3} seed={8} />
+      <Plant position={[X0 + 2.0, 0, nd + 3.0]} height={1.3} seed={8} />
 
       {/* rechts: Glasfront zum Garten */}
       {Array.from({ length: Math.floor(ROOM_LEN / 1.5) + 1 }, (_, i) => (
@@ -704,7 +701,6 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         <planeGeometry args={[ROOM_LEN, ROOM_H]} />
         <meshPhysicalMaterial color="#9fb6c4" transparent opacity={0.08} roughness={0.02} metalness={0} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
-      <Desk position={layout.desks[1].pos} rotation={layout.desks[1].rot} screens={[screens.wave, screens.code]} seed={2} width={layout.desks[1].width} />
 
       {/* Rückseite (bisher leer): Putzwand mit Lichtfuge, roter LED-Kante und drittem Arbeitsplatz */}
       <mesh position={[0, ROOM_H / 2, zFront + 0.01]} rotation={[0, Math.PI, 0]} receiveShadow>
@@ -714,24 +710,32 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       <Strip position={[0, 0.04, zFront - 0.012]} size={[X1 - X0, 0.02, 0.01]} intensity={3} />
       <Box position={[0, ROOM_H - 0.12, zFront - 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
       <Strip position={[0, ROOM_H - 0.245, zFront - 0.6]} size={[X1 - X0, 0.012, 0.012]} color={RED} intensity={5} />
-      <Desk position={layout.desks[2].pos} rotation={layout.desks[2].rot} screens={[screens.chart, screens.code, screens.wave]} seed={3} width={layout.desks[2].width} />
-      <mesh position={[-3.2, 0.006, zFront - 1.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[3.4, 2.2]} />
-        <meshStandardMaterial color="#3a3835" roughness={1} />
-      </mesh>
-      {[2.0, 2.7].map((y) => (
-        <group key={y}>
-          <Box position={[-3.2, y, zFront - 0.17]} size={[2.6, 0.04, 0.3]} color={WALNUT} />
-          <Strip position={[-3.2, y - 0.025, zFront - 0.25]} size={[2.55, 0.006, 0.01]} intensity={3} />
-          <mesh position={[-4.1 + (y - 2) * 2.4, y + 0.14, zFront - 0.17]}>
-            <cylinderGeometry args={[0.06, 0.08, 0.24, 20]} />
-            <meshStandardMaterial color="#d8d2c8" roughness={0.4} />
-          </mesh>
-          <Box position={[-2.4, y + 0.1, zFront - 0.17]} size={[0.3, 0.16, 0.2]} color="#2a2522" />
-        </group>
-      ))}
-      <Plant position={[-5.2, 0, zFront - 0.5]} height={1.6} seed={12} />
-      <Plant position={[-1.2, 0, zFront - 0.5]} height={1.3} seed={14} />
+      {/* Büro auf dem Podest: drei Arbeitsplätze mit Teppich und Wandboard */}
+      {layout.desks.map((d, i) => {
+        const x = d.pos[0]
+        const sets = [[screens.chart, screens.code, screens.wave], [screens.wave, screens.code], [screens.code, screens.chart, screens.wave]]
+        return (
+          <group key={i}>
+            <Desk position={d.pos} rotation={d.rot} screens={sets[i % 3]} seed={i + 1} width={d.width} />
+            <mesh position={[x, PODIUM_H + 0.006, zFront - 1.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+              <planeGeometry args={[3.2, 2.2]} />
+              <meshStandardMaterial color="#3a3835" roughness={1} />
+            </mesh>
+            {[2.15, 2.8].map((y) => (
+              <group key={y}>
+                <Box position={[x, y, zFront - 0.17]} size={[2.4, 0.04, 0.3]} color={WALNUT} />
+                <Strip position={[x, y - 0.025, zFront - 0.25]} size={[2.35, 0.006, 0.01]} intensity={3} />
+                <mesh position={[x - 0.8 + (y - 2.15) * 2.2 + i * 0.1, y + 0.14, zFront - 0.17]}>
+                  <cylinderGeometry args={[0.06, 0.08, 0.24, 20]} />
+                  <meshStandardMaterial color="#d8d2c8" roughness={0.4} />
+                </mesh>
+                <Box position={[x + 0.8, y + 0.1, zFront - 0.17]} size={[0.3, 0.16, 0.2]} color="#2a2522" />
+              </group>
+            ))}
+          </group>
+        )
+      })}
+      {BACK_PLANTS_X.map((x, i) => <Plant key={x} position={[x, PODIUM_H, zFront - 0.5]} height={1.3 + (i % 2) * 0.3} seed={12 + i * 2} />)}
       {/* Server-Werkstatt: Regalwand mit Lagerboxen und 3D-Drucker unter der Galerie, Werkbank-Insel im Raum */}
 
       <Lounge position={layout.lounge.pos} rotation={layout.lounge.rot} />
@@ -958,7 +962,8 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
   onPlace: (rackId: string, placement: RoomPlacement) => PlaceResult
 }) {
   const sizes = useMemo(() => racks.map((r) => ({ id: r.id, placement: r.placement, ...rackDimensions(r) })), [racks])
-  const geo = useMemo(() => roomGeometry(sizes), [sizes])
+  // freie Aufstellung nur vor dem Podest (darunter liegt das Büro)
+  const geo = useMemo(() => roomGeometry(sizes, { x0: X0, x1: X1, len: ROOM_LEN - GAL_DEPTH - 0.2 - PODIUM_STEPS * PODIUM_TREAD - 0.1 }), [sizes])
   const nd = geo.nd
   const places = useMemo(() => resolvePlacements(sizes, geo, room.niche === 'right' ? 1 : 0), [sizes, geo, room.niche])
   // Nischenhöhe nach dem höchsten Schrank (hängende Schränke werden ggf. abgesenkt)
@@ -1040,7 +1045,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     <Canvas
       shadows
       dpr={[1, 1.5]}
-      camera={{ position: [rackX < 0 ? -4.5 : -2, 2.0, nd + 9.5], fov: 60, near: 0.05, far: 300 }}
+      camera={{ position: [rackX < 0 ? -4.5 : -2, 2.0, nd + 6.2], fov: 60, near: 0.05, far: 300 }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       fallback={<div className="canvas-fallback">WebGL wird von diesem Browser nicht unterstützt.</div>}
     >
