@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { AISLE, NICHE_SLOTS, dropPlacement, footprint, resolvePlacements, roomGeometry, slotCenter } from './roomLayout'
+import { AISLE, NICHE_SLOTS, WALL_GAP, dropPlacement, footprint, resolvePlacements, roomGeometry, slotCenter } from './roomLayout'
 
 const size = { W: 0.6, D: 1.0 }
 const racks = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, ...size }))
@@ -34,21 +34,25 @@ describe('Aufstellung im Studio', () => {
   it('dreht die Grundfläche bei 90°', () => {
     expect(footprint({ x: 0, z: 0, rotDeg: 90 }, size)).toEqual([-0.5, 0.5, -0.3, 0.3])
   })
-  it('Serverraum: zwei Reihen mit Front am Kaltgang, Tür vor dem Gang', () => {
+  it('Serverraum: zwei Reihen mit Rückseite an der Wand, Gang dazwischen, Glasfront passt hinein', () => {
     const sr = geo.server
-    expect(sr.aisleX).toBeCloseTo((sr.door.x0 + sr.door.x1) / 2)
+    expect(sr.x0).toBeLessThanOrEqual(sr.front.x0)
+    expect(sr.x1).toBeGreaterThanOrEqual(sr.front.x1)
     expect(sr.z1).toBe(0)
     for (const n of [0, 1] as const) {
       expect(geo.slots[n]).toHaveLength(NICHE_SLOTS)
       for (const sp of geo.slots[n]) {
         const fp = footprint(slotCenter(sp, size), size)
-        // Schrank liegt im Raum und berührt den Gang nicht
-        expect(fp[0]).toBeGreaterThan(sr.x0)
-        expect(fp[1]).toBeLessThan(sr.x1)
         expect(fp[2]).toBeGreaterThan(sr.z0)
         expect(fp[3]).toBeLessThan(sr.z1)
-        expect(n === 0 ? fp[1] : -fp[0]).toBeCloseTo(n === 0 ? sr.aisleX - AISLE / 2 : -(sr.aisleX + AISLE / 2))
+        // Rückseite 6 cm vor der Wand
+        if (n === 0) expect(fp[0] - sr.x0).toBeCloseTo(WALL_GAP)
+        else expect(sr.x1 - fp[1]).toBeCloseTo(WALL_GAP)
       }
     }
+    // Gang zwischen den Fronten mindestens AISLE breit
+    const f0 = footprint(slotCenter(geo.slots[0][0], size), size)[1]
+    const f1 = footprint(slotCenter(geo.slots[1][0], size), size)[0]
+    expect(f1 - f0).toBeGreaterThanOrEqual(AISLE)
   })
 })

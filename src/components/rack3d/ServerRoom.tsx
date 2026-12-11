@@ -2,16 +2,19 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { RoomGeometry } from '../../domain/roomLayout'
-import { DOOR_W, SERVER_H } from '../../domain/roomLayout'
+import { DOOR_W, SERVER_H, WALL_GAP } from '../../domain/roomLayout'
 import type { ServerRoomStatus } from '../../domain/serverRoom'
 
 /*
- * Serverraum hinter der rechten Nische: Glasfront mit Glastür (Klick öffnet/schließt), kurzes Wandstück
+ * Serverraum hinter der rechten Nische, dunkelgrau mit roten Akzenten: Glasfront mit Glastür (Klick öffnet/schließt), kurzes Wandstück
  * mit Curved-Monitor als Statusanzeige, innen Doppelboden, zwei Reihen am Kaltgang, Kabeltrassen,
  * LED-Lichtbänder und ein Umluftkühlgerät an der Stirnseite. Maße in Metern.
  */
 
 const FRAME = '#111214'
+const RED = '#ff2a3a'
+const WALL_D = '#2e3034'
+const CEIL_D = '#17181b'
 
 function B({ p, s, c, r = 0.6, m = 0, shadow = true }: { p: [number, number, number]; s: [number, number, number]; c: string; r?: number; m?: number; shadow?: boolean }) {
   return (
@@ -39,18 +42,18 @@ function useTileTexture(perforated: boolean, repeat: [number, number]) {
     c.width = S
     c.height = S
     const g = c.getContext('2d')!
-    g.fillStyle = perforated ? '#b9bdc2' : '#c9ccd0'
+    g.fillStyle = perforated ? '#3a3d42' : '#4a4d52'
     g.fillRect(0, 0, S, S)
-    g.strokeStyle = '#8d9196'
+    g.strokeStyle = '#26282c'
     g.lineWidth = 3
     g.strokeRect(1.5, 1.5, S - 3, S - 3)
     if (perforated) {
-      g.fillStyle = '#6f7378'
+      g.fillStyle = '#1c1d20'
       for (let y = 22; y < S - 16; y += 14) for (let x = 22; x < S - 16; x += 14) { g.beginPath(); g.arc(x, y, 3.2, 0, Math.PI * 2); g.fill() }
     } else {
       const seed = { v: 99 }
       const rnd = () => { seed.v = (seed.v * 16807) % 2147483647; return seed.v / 2147483647 }
-      for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,124,130,${rnd() * 0.18})`; g.fillRect(rnd() * S, rnd() * S, 2, 2) }
+      for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(20,21,24,${rnd() * 0.25})`; g.fillRect(rnd() * S, rnd() * S, 2, 2) }
     }
     const t = new THREE.CanvasTexture(c)
     t.colorSpace = THREE.SRGBColorSpace
@@ -233,7 +236,8 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
   // Glasfelder der Front: zwischen Wandstück und Tür sowie rechts der Tür
   const panes: [number, number][] = [[sr.wall.x1, sr.door.x0], [sr.door.x1, sr.front.x1]]
   const mullions = [sr.wall.x1, sr.door.x0, sr.door.x1, sr.front.x1]
-  const rowXs = [sr.aisleX - 0.6 - 1.2 / 2, sr.aisleX + 0.6 + 1.2 / 2]
+  // Mitte der beiden Schrankreihen (Rückseite an der Wand, typische Tiefe 1 m)
+  const rowXs = [sr.x0 + WALL_GAP + 0.5, sr.x1 - WALL_GAP - 0.5]
   return (
     <group>
       {/* Boden, Wände, Decke */}
@@ -245,30 +249,39 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
         <planeGeometry args={[1.2, aisleLen]} />
         <meshStandardMaterial map={aisle} roughness={0.5} />
       </mesh>
-      <B p={[cx, H / 2, sr.z0 - 0.05]} s={[w + 0.2, H, 0.1]} c="#d9dbde" r={0.9} />
-      <B p={[sr.x0 - 0.05, H / 2, cz]} s={[0.1, H, d]} c="#d9dbde" r={0.9} />
-      <B p={[sr.x1 + 0.05, H / 2, cz]} s={[0.1, H, d]} c="#d9dbde" r={0.9} />
-      <B p={[cx, H + 0.05, cz]} s={[w + 0.2, 0.1, d + 0.1]} c="#2a2c30" r={0.9} />
+      <B p={[cx, H / 2, sr.z0 - 0.05]} s={[w + 0.2, H, 0.1]} c={WALL_D} r={0.85} />
+      <B p={[sr.x0 - 0.05, H / 2, cz]} s={[0.1, H, d]} c={WALL_D} r={0.85} />
+      <B p={[sr.x1 + 0.05, H / 2, cz]} s={[0.1, H, d]} c={WALL_D} r={0.85} />
+      <B p={[cx, H + 0.05, cz]} s={[w + 0.2, 0.1, d + 0.1]} c={CEIL_D} r={0.9} />
+      {/* rote Akzente: Lichtfugen am Boden entlang der Wände und unter der Decke */}
+      <Glow p={[sr.x0 + 0.005, 0.04, cz]} s={[0.01, 0.02, d]} c={RED} i={3} />
+      <Glow p={[sr.x1 - 0.005, 0.04, cz]} s={[0.01, 0.02, d]} c={RED} i={3} />
+      <Glow p={[cx, 0.04, sr.z0 + 0.005]} s={[w, 0.02, 0.01]} c={RED} i={3} />
+      <Glow p={[sr.x0 + 0.005, H - 0.06, cz]} s={[0.01, 0.015, d]} c={RED} i={4} />
+      <Glow p={[sr.x1 - 0.005, H - 0.06, cz]} s={[0.01, 0.015, d]} c={RED} i={4} />
+      <Glow p={[cx, H - 0.06, sr.z0 + 0.005]} s={[w, 0.015, 0.01]} c={RED} i={4} />
+      <pointLight position={[cx, 0.4, sr.z0 + 0.4]} intensity={1.2} distance={3.5} color={RED} />
       {/* LED-Lichtbänder über Gang und Reihen */}
       {[sr.aisleX, ...rowXs].map((x, i) => (
         <Glow key={i} p={[x, H - 0.015, cz]} s={[i === 0 ? 0.06 : 0.04, 0.02, d - 0.6]} i={i === 0 ? 3.2 : 2.2} />
       ))}
-      <pointLight position={[sr.aisleX, H - 0.4, sr.z0 + d * 0.3]} intensity={3.2} distance={7} color="#e6eeff" />
-      <pointLight position={[sr.aisleX, H - 0.4, sr.z0 + d * 0.75]} intensity={3.2} distance={7} color="#e6eeff" />
+      <pointLight position={[sr.aisleX, H - 0.4, sr.z0 + d * 0.3]} intensity={4} distance={7} color="#e6eeff" />
+      <pointLight position={[sr.aisleX, H - 0.4, sr.z0 + d * 0.75]} intensity={4} distance={7} color="#e6eeff" />
       {/* Kabeltrassen über beiden Reihen */}
       {rowXs.map((x) => (
         <group key={x}>
           <B p={[x, 2.55, cz - 0.2]} s={[0.5, 0.012, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />
           {[-1, 1].map((sd) => <B key={sd} p={[x + sd * 0.25, 2.6, cz - 0.2]} s={[0.012, 0.1, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />)}
           {/* Kabelbündel in der Trasse */}
-          {[-0.12, 0, 0.12].map((o, k) => <B key={k} p={[x + o, 2.585, cz - 0.2]} s={[0.07, 0.05, d - 1.25]} c={['#2f5bd1', '#e9c23a', '#1f1f22'][k]} r={0.7} shadow={false} />)}
+          {[-0.12, 0, 0.12].map((o, k) => <B key={k} p={[x + o, 2.585, cz - 0.2]} s={[0.07, 0.05, d - 1.25]} c={['#b3121f', '#3a3c40', '#1f1f22'][k]} r={0.7} shadow={false} />)}
         </group>
       ))}
       {/* Umluftkühlgerät an der Stirnseite, Kaltluft in den Gang */}
       <group position={[sr.aisleX, 0, sr.z0 + 0.45]}>
-        <B p={[0, 1.05, 0]} s={[1.6, 2.1, 0.8]} c="#e7e9ec" r={0.5} />
-        {Array.from({ length: 12 }, (_, k) => <B key={k} p={[0, 0.35 + k * 0.1, 0.402]} s={[1.4, 0.025, 0.01]} c="#9a9ea4" shadow={false} />)}
-        <Glow p={[0.55, 1.75, 0.405]} s={[0.24, 0.12, 0.006]} c="#3ddc84" i={1.4} />
+        <B p={[0, 1.05, 0]} s={[1.6, 2.1, 0.8]} c="#25272b" r={0.45} m={0.3} />
+        {Array.from({ length: 12 }, (_, k) => <B key={k} p={[0, 0.35 + k * 0.1, 0.402]} s={[1.4, 0.025, 0.01]} c="#121315" shadow={false} />)}
+        <Glow p={[0, 2.06, 0.405]} s={[1.5, 0.012, 0.006]} c={RED} i={4} />
+        <Glow p={[0.55, 1.75, 0.405]} s={[0.24, 0.12, 0.006]} c={RED} i={1.6} />
       </group>
       {/* Front zur Nische: kurzes Wandstück links (mit Statusmonitor), Glasfelder, Glastür */}
       <mesh position={[(sr.wall.x0 + sr.wall.x1) / 2, nh / 2, -0.03]} castShadow receiveShadow>

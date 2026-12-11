@@ -11,8 +11,10 @@ export const NICHE_SLOTS = 5
 export const NICHE_INNER = 1.9
 /** Breite der beiden Wandnischen links und rechts der Pflanzenwand */
 export const NICHE_W = 3.6
-/** Breite des Kaltgangs im Serverraum */
+/** Mindestbreite des Gangs zwischen den Reihen */
 export const AISLE = 1.2
+/** Abstand Schrankrückseite – Wand im Serverraum (Schränke stehen an der Wand) */
+export const WALL_GAP = 0.06
 /** Lichte Höhe des Serverraums */
 export const SERVER_H = 3.0
 /** Breite der Glastür */
@@ -20,8 +22,8 @@ export const DOOR_W = 1.0
 
 /**
  * Serverraum hinter der rechten Nische (z < 0). Die Nische ist der Eingang: kurzes Wandstück links
- * (mit Statusmonitor), Glasfront und Glastür. Dahinter zwei Reihen mit je NICHE_SLOTS Stellplätzen
- * links und rechts eines Kaltgangs, der auf die Tür zuläuft.
+ * (mit Statusmonitor), Glasfront und Glastür. Dahinter zwei Reihen mit je NICHE_SLOTS Stellplätzen,
+ * Rückseite an der linken bzw. rechten Wand, Fronten zum Gang in der Mitte.
  */
 export interface ServerRoom {
   x0: number
@@ -29,6 +31,7 @@ export interface ServerRoom {
   z0: number
   /** Vorderwand = Rückseite der Stirnwand */
   z1: number
+  /** Mitte des Gangs zwischen den Reihen */
   aisleX: number
   door: { x0: number; x1: number }
   /** kurzes Wandstück links in der Nische (Statusmonitor) */
@@ -52,8 +55,8 @@ export interface RoomGeometry {
   bounds: { x0: number; x1: number; z1: number }
 }
 
-/** Stellplatz: Frontlinie (x am Kaltgang), Mitte in z, Drehung */
-export interface SlotPos { frontX: number; z: number; rotDeg: number; side: -1 | 1 }
+/** Stellplatz: Wand (x), an der die Rückseite steht, Mitte in z, Drehung; side −1 = linke Wand */
+export interface SlotPos { wallX: number; z: number; rotDeg: number; side: -1 | 1 }
 
 export interface RackSize { W: number; D: number }
 
@@ -66,13 +69,15 @@ export function roomGeometry(sizes: RackSize[], bounds = { x0: -10, x1: 10, len:
   const n0 = NICHE_INNER
   const wall = { x0: n0, x1: n0 + nw * 0.38 }
   const door = { x0: n0 + nw * 0.6, x1: n0 + nw * 0.6 + DOOR_W }
-  const aisleX = (door.x0 + door.x1) / 2
-  const width = Math.max(5.6, 2 * (maxD + 0.9) + AISLE)
+  // Raum mindestens so breit wie die Glasfront, sonst Schranktiefe beidseits plus Gang
+  const x0 = n0 - 0.1
+  const x1 = Math.max(n0 + nw + 0.1, x0 + 2 * (maxD + WALL_GAP) + AISLE)
+  const aisleX = (x0 + x1) / 2
   const entry = 1.4
   const depth = entry + NICHE_SLOTS * slotW + 1.3
-  const server: ServerRoom = { x0: aisleX - width / 2, x1: aisleX + width / 2, z0: -depth, z1: 0, aisleX, door, wall, front: { x0: n0, x1: n0 + nw } }
+  const server: ServerRoom = { x0, x1, z0: -depth, z1: 0, aisleX, door, wall, front: { x0: n0, x1: n0 + nw } }
   const row = (side: -1 | 1): SlotPos[] => Array.from({ length: NICHE_SLOTS }, (_, k) => ({
-    frontX: aisleX + side * (AISLE / 2),
+    wallX: side < 0 ? x0 : x1,
     z: -entry - slotW / 2 - k * slotW,
     rotDeg: side < 0 ? 90 : 270,
     side,
@@ -86,9 +91,9 @@ export function roomGeometry(sizes: RackSize[], bounds = { x0: -10, x1: 10, len:
   }
 }
 
-/** Mitte eines Schranks auf einem Stellplatz (Front bündig am Kaltgang) */
+/** Mitte eines Schranks auf einem Stellplatz (Rückseite an der Wand) */
 export function slotCenter(sp: SlotPos, s: RackSize): { x: number; z: number; rotDeg: number } {
-  return { x: sp.frontX + sp.side * (s.D / 2), z: sp.z, rotDeg: sp.rotDeg }
+  return { x: sp.wallX - sp.side * (WALL_GAP + s.D / 2), z: sp.z, rotDeg: sp.rotDeg }
 }
 
 export interface ResolvedPlacement { x: number; z: number; rotDeg: number; slot?: { niche: 0 | 1; index: number } }
