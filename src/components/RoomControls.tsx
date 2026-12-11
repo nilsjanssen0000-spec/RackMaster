@@ -7,7 +7,6 @@ export function RoomControls() {
   const setRoom = useRackStore((s) => s.setRoom)
   const resetRoom = useRackStore((s) => s.resetRoom)
   const [open, setOpen] = useState(false)
-  const niche = room.niche ?? 'left'
   return (
     <div className={`room-controls glass${open ? '' : ' collapsed'}`}>
       <button type="button" className="room-controls-head" onClick={() => setOpen((v) => !v)} aria-expanded={open}>
@@ -16,14 +15,15 @@ export function RoomControls() {
       </button>
       {open && (
         <div className="room-controls-body">
-          <div className="segmented small" role="group" aria-label="Wandnische">
-            <button type="button" className={niche === 'left' ? 'active' : ''} aria-pressed={niche === 'left'} onClick={() => setRoom({ niche: 'left' })}>Nische links</button>
-            <button type="button" className={niche === 'right' ? 'active' : ''} aria-pressed={niche === 'right'} onClick={() => setRoom({ niche: 'right' })}>Nische rechts</button>
+          <div className="room-actions">
+            <button type="button" className="btn small" aria-pressed={!!room.serverDoor} onClick={() => setRoom({ serverDoor: !room.serverDoor })}>
+              {room.serverDoor ? 'Serverraum-Tür schließen' : 'Serverraum-Tür öffnen'}
+            </button>
           </div>
           <div className="room-actions">
             <button type="button" className="btn small ghost" onClick={resetRoom}>Zurücksetzen</button>
           </div>
-          <p className="hint">Bevorzugte Nische für Schränke ohne festen Platz: links oder rechts vom Pflanzenbild, Wandschränke hängen dort. Einzelne Schränke verschiebst du mit „Schränke verschieben“.</p>
+          <p className="hint">Die zehn Stellplätze liegen im Serverraum hinter der Glasfront rechts vom Pflanzenbild. Die Glastür öffnet auch per Klick. Einzelne Schränke verschiebst du mit „Schränke verschieben“.</p>
         </div>
       )}
     </div>

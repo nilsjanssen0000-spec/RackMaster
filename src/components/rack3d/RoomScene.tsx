@@ -5,7 +5,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import * as THREE from 'three'
 import type { RoomSettings } from '../../store/useRackStore'
 import type { Rack, RoomPlacement } from '../../domain/types'
-import { NICHE_INNER, dropPlacement, footprint, resolvePlacements, roomGeometry } from '../../domain/roomLayout'
+import { dropPlacement, footprint, resolvePlacements, roomGeometry } from '../../domain/roomLayout'
+import type { RoomGeometry } from '../../domain/roomLayout'
+import { serverRoomStatus } from '../../domain/serverRoom'
+import { useRackStore } from '../../store/useRackStore'
+import { ServerRoom } from './ServerRoom'
 import type { RackModelProps } from './RackModel'
 import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
@@ -14,10 +18,8 @@ import { Gallery } from './Gallery'
 import { GAL_DEPTH, GAL_Y, PODIUM_H, PODIUM_STEPS, PODIUM_TREAD, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
 import { Garden } from './GardenScene'
-import { CameraRig } from './CameraRig'
 import { StorageWall, WorkbenchIsland } from './Workshop'
 import { ISLAND, SHELF_RUN } from './workshopSize'
-import type { Vec3 } from '../../domain/cameraMath'
 
 /*
  * Modelliertes Studio (Maße in Metern), angelehnt an Nils' Vorlage: dunkle Holzlamellen, rote
@@ -492,7 +494,8 @@ function Spot({ position, target, angle, intensity, distance, color }: { positio
 }
 
 /** Wandnische; slots = Mittelpunkte der Stellplätze (x) für gleich große Schränke */
-interface Niche { x: number; w: number; h: number; slots: number[]; slotW: number }
+/** Wandnische; die rechte ist der Eingang zum Serverraum (ohne Rückwand, dort steht die Glasfront) */
+interface Niche { x: number; w: number; h: number; entrance?: boolean }
 
 /** Pflanzenwand und Sideboard mittig zwischen den Nischen */
 const PLANT_W = 2.8
@@ -536,7 +539,7 @@ function studioObstacles(nd: number): Rect2[] {
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
   // Pflanze neben dem Treppenantritt
-  out.push([X0 + 1.75, X0 + 2.25, nd + 2.75, nd + 3.25])
+  out.push([X0 + 4.75, X0 + 5.25, nd + 2.45, nd + 2.95])
   // Pflanzen zwischen den Arbeitsplätzen
   for (const x of BACK_PLANTS_X) out.push([x - 0.25, x + 0.25, zFront - 0.75, zFront - 0.25])
   return out
@@ -643,24 +646,21 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
             <boxGeometry args={[n.w, ROOM_H - n.h, nd]} />
             <meshStandardMaterial map={wallTex} roughness={0.85} />
           </mesh>
-          {/* Nischenrückwand aus dunklen Lamellen und warmes Licht */}
-          <mesh position={[n.x, n.h / 2, 0.002]}>
-            <planeGeometry args={[n.w, n.h]} />
-            <meshStandardMaterial color="#1a1512" roughness={0.8} />
-          </mesh>
-          {Array.from({ length: Math.floor(n.w / 0.08) }, (_, k) => (
-            <Box key={k} position={[n.x - n.w / 2 + 0.04 + k * 0.08, n.h / 2, 0.02]} size={[0.045, n.h, 0.03]} color={SLAT} roughness={0.7} />
-          ))}
+          {/* Nischenrückwand aus dunklen Lamellen und warmes Licht (Eingangsnische: Glasfront des Serverraums) */}
+          {!n.entrance && (
+            <>
+              <mesh position={[n.x, n.h / 2, 0.002]}>
+                <planeGeometry args={[n.w, n.h]} />
+                <meshStandardMaterial color="#1a1512" roughness={0.8} />
+              </mesh>
+              {Array.from({ length: Math.floor(n.w / 0.08) }, (_, k) => (
+                <Box key={k} position={[n.x - n.w / 2 + 0.04 + k * 0.08, n.h / 2, 0.02]} size={[0.045, n.h, 0.03]} color={SLAT} roughness={0.7} />
+              ))}
+            </>
+          )}
           <Strip position={[n.x, n.h - 0.015, nd - 0.04]} size={[n.w - 0.04, 0.012, 0.012]} intensity={4} />
           {[-1, 1].map((s) => <Strip key={s} position={[n.x + s * (n.w / 2 - 0.012), n.h / 2, nd - 0.04]} size={[0.012, n.h - 0.04, 0.012]} intensity={2.5} />)}
           {[-0.3, 0.3].map((f) => <pointLight key={f} position={[n.x + f * n.w, n.h - 0.25, nd + 0.15]} intensity={2.6} distance={3.5} color={WARM} />)}
-          {/* Bodenmarken der Stellplätze */}
-          {n.slots.map((sx, k) => (
-            <group key={k}>
-              {[-1, 1].map((sd) => <Box key={sd} position={[sx + sd * (n.slotW / 2 - 0.02), 0.003, nd / 2]} size={[0.012, 0.004, nd - 0.08]} color="#6a5a48" roughness={0.6} shadow={false} />)}
-              <Box position={[sx, 0.003, nd - 0.04]} size={[n.slotW - 0.04, 0.004, 0.012]} color="#6a5a48" roughness={0.6} shadow={false} />
-            </group>
-          ))}
         </group>
       ))}
       {/* plastische Pflanzenwand, darunter das Sideboard (Lager-Inventar) */}
@@ -689,7 +689,7 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         </group>
       ))}
       <Plant position={[X0 + 0.45, 0, nd + 0.6]} height={1.5} seed={3} />
-      <Plant position={[X0 + 2.0, 0, nd + 3.0]} height={1.3} seed={8} />
+      <Plant position={[X0 + 5.0, 0, nd + 2.7]} height={1.3} seed={8} />
 
       {/* rechts: Glasfront zum Garten */}
       {Array.from({ length: Math.floor(ROOM_LEN / 1.5) + 1 }, (_, i) => (
@@ -766,8 +766,39 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
   )
 }
 
+/** Winkeldifferenz in [-π, π] (kürzester Drehweg) */
+function shortAngle(d: number): number {
+  return d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI
+}
+
 /** Körperradius beim Laufen: klein genug, um direkt an Tische heranzutreten */
 const R_BODY = 0.22
+
+/** Höhe der Wandnischen und der Glasfront zum Serverraum */
+const NICHE_H = 2.8
+
+/** Begehbare Bereiche [xMin, xMax, zMin, zMax]: Halle, Eingangsnische (reicht in Halle und Serverraum hinein), Serverraum */
+function walkZones(geo: RoomGeometry): Rect2[] {
+  const sr = geo.server
+  return [
+    [X0 + 0.15 - R_BODY, X1 - 0.15 + R_BODY, geo.nd - R_BODY, geo.nd + ROOM_LEN + R_BODY],
+    [sr.front.x0, sr.front.x1, -0.8, geo.nd + 0.8],
+    [sr.x0, sr.x1, sr.z0, sr.z1 + R_BODY],
+  ]
+}
+
+/** Glasfront mit Wandstück, Tür nur offen passierbar; Kühlgerät im Serverraum */
+function serverObstacles(geo: RoomGeometry, doorOpen: boolean): Rect2[] {
+  const sr = geo.server
+  const out: Rect2[] = [
+    [sr.front.x0, sr.door.x0 - 0.02, -0.1, 0.05],
+    [sr.door.x1 + 0.02, sr.front.x1, -0.1, 0.05],
+    [sr.aisleX - 0.8, sr.aisleX + 0.8, sr.z0, sr.z0 + 0.85],
+  ]
+  // geschlossene Tür; offen steht das Türblatt an der linken Laibung im Raum
+  out.push(doorOpen ? [sr.door.x0 - 0.05, sr.door.x0 + 0.05, -1.05, -0.02] : [sr.door.x0, sr.door.x1, -0.05, 0.03])
+  return out
+}
 
 /** Begrenzung des begehbaren Raums (Innenseite der Wände) */
 function roomBounds(nd: number) {
@@ -775,7 +806,19 @@ function roomBounds(nd: number) {
 }
 
 /** Laufmodus: WASD/Pfeiltasten laufen, Maus ziehen zum Umsehen, Shift schneller. Wände und Möbel sind Hindernisse, die Treppe führt auf die Galerie. */
-function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles: Rect2[]; upper: Rect2[]; gallery: GalleryGeo }) {
+interface Stand { key: string; x: number; z: number; yaw: number; pitch: number }
+
+function WalkControls({ nd, obstacles, upper, gallery, zones, stand, grabbing }: {
+  nd: number
+  obstacles: Rect2[]
+  upper: Rect2[]
+  gallery: GalleryGeo
+  zones: Rect2[]
+  /** Standpunkt vor dem aktiven Schrank: beim Betreten des Raums und bei jedem Schrankwechsel gleitet man dorthin */
+  stand: Stand
+  /** wird gerade ein Schrank gezogen, dreht die Maus die Ansicht nicht */
+  grabbing: { current: boolean }
+}) {
   const get = useThree((st) => st.get)
   const keys = useRef<Record<string, boolean>>({})
   const look = useRef({ yaw: 0, pitch: 0 })
@@ -783,6 +826,14 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
   const aim = useRef({ yaw: 0, pitch: 0 })
   const vel = useRef({ x: 0, z: 0 })
   const level = useRef(0)
+  const glide = useRef<{ from: [number, number]; to: Stand; t: number } | null>(null)
+  const lastStand = useRef<string | null>(null)
+  useEffect(() => {
+    if (lastStand.current === stand.key) return
+    lastStand.current = stand.key
+    const { camera } = get()
+    glide.current = { from: [camera.position.x, camera.position.z], to: stand, t: 0 }
+  }, [get, stand])
   useEffect(() => {
     // Blickrichtung der bisherigen Kamera übernehmen, auf Augenhöhe gehen
     const { camera, gl } = get()
@@ -805,6 +856,7 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
     const pd = (e: PointerEvent) => { if (e.button === 0 || e.button === 2) drag = { x: e.clientX, y: e.clientY } }
     const pm = (e: PointerEvent) => {
       if (!drag) return
+      if (grabbing.current) { drag = { x: e.clientX, y: e.clientY }; return }
       aim.current.yaw -= (e.clientX - drag.x) * 0.0042
       aim.current.pitch = THREE.MathUtils.clamp(aim.current.pitch - (e.clientY - drag.y) * 0.0042, -1.2, 1.2)
       drag = { x: e.clientX, y: e.clientY }
@@ -827,13 +879,15 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
       window.removeEventListener('pointermove', pm)
       window.removeEventListener('pointerup', pu)
     }
-  }, [get, gallery.g0])
+  }, [get, gallery.g0, grabbing])
 
   const b = roomBounds(nd)
+  // begehbar: Halle, Eingangsnische und Serverraum (Körperradius Abstand zu deren Wänden)
+  const inside = (x: number, z: number) => zones.some(([ax, bx, az, bz]) => x >= ax + R_BODY && x <= bx - R_BODY && z >= az + R_BODY && z <= bz - R_BODY)
   const hits = (list: Rect2[], x: number, z: number) => list.some(([ax, bx, az, bz]) => x > ax - R_BODY && x < bx + R_BODY && z > az - R_BODY && z < bz + R_BODY)
   /** Ziel erlaubt? Liefert die neue Bodenhöhe oder null */
   const step = (x: number, z: number): number | null => {
-    if (x < b.x0 + R_BODY || x > b.x1 - R_BODY || z < b.z0 + R_BODY || z > b.z1 - R_BODY) return null
+    if (!inside(x, z)) return null
     const cur = level.current
     const f = floorAt(gallery, x, z, cur)
     if (Math.abs(f - cur) > 0.45) return null // Kante der Galerie oder Treppenwange
@@ -857,6 +911,19 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
     }
     const t = Math.min(dt, 0.1)
     const a = aim.current
+    // weiches Gleiten zum Standpunkt vor dem aktiven Schrank (Kollision währenddessen aus)
+    const gl0 = glide.current
+    if (gl0) {
+      gl0.t = Math.min(1, gl0.t + dt / 0.8)
+      const e = gl0.t * gl0.t * (3 - 2 * gl0.t)
+      camera.position.x = gl0.from[0] + (gl0.to.x - gl0.from[0]) * e
+      camera.position.z = gl0.from[1] + (gl0.to.z - gl0.from[1]) * e
+      level.current = 0
+      a.yaw = l.yaw + shortAngle(gl0.to.yaw - l.yaw)
+      a.pitch = gl0.to.pitch
+      vel.current = { x: 0, z: 0 }
+      if (gl0.t >= 1) glide.current = null
+    }
     if (k.ArrowLeft || k.KeyQ) a.yaw += t * 1.8
     if (k.ArrowRight || k.KeyE) a.yaw -= t * 1.8
     // Blick weich nachführen (bildratenunabhängig)
@@ -876,7 +943,7 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
     const v = vel.current
     v.x += (wx - v.x) * vk
     v.z += (wz - v.z) * vk
-    if (Math.abs(v.x) + Math.abs(v.z) > 1e-4) {
+    if (!glide.current && Math.abs(v.x) + Math.abs(v.z) > 1e-4) {
       const dx = v.x * t
       const dz = v.z * t
       // getrennt pro Achse, damit man an Hindernissen entlanggleitet
@@ -886,12 +953,13 @@ function WalkControls({ nd, obstacles, upper, gallery }: { nd: number; obstacles
       if (az !== null) { p.z += dz; level.current = az } else v.z = 0
     }
     // aus einem Hindernis heraus (z. B. beim Umschalten) in die Raummitte
-    if (step(p.x, p.z) === null) {
+    if (!glide.current && step(p.x, p.z) === null) {
       p.x = THREE.MathUtils.clamp(p.x, b.x0 + R_BODY + 0.01, b.x1 - R_BODY - 0.01)
       p.z = THREE.MathUtils.clamp(p.z, b.z0 + R_BODY + 0.01, b.z1 - R_BODY - 0.01)
       if (step(p.x, p.z) === null) { p.x = 0; p.z = nd + 6; level.current = 0 }
     }
     p.y = THREE.MathUtils.damp(p.y, level.current + EYE_H, 10, dt)
+    if (import.meta.env.VITE_DEBUG_CAM) (window as unknown as { __rmPos?: number[] }).__rmPos = [p.x, level.current, p.z]
     camera.rotation.set(l.pitch, l.yaw, 0, 'YXZ')
   })
   return null
@@ -950,9 +1018,8 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
 
 export type PlaceResult = { ok: true } | { ok: false; reason: string }
 
-export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0, racks, onActivate, moveMode = false, onPlace, ...props }: RackModelProps & {
+export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActivate, moveMode = false, onPlace, ...props }: RackModelProps & {
   room: RoomSettings
-  walk?: boolean
   onOpenStorage?: () => void
   storageCount?: number
   /** alle Schränke; der aktive ist props.rack */
@@ -966,25 +1033,38 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
   // freie Aufstellung nur vor dem Podest (darunter liegt das Büro)
   const geo = useMemo(() => roomGeometry(sizes, { x0: X0, x1: X1, len: ROOM_LEN - GAL_DEPTH - 0.2 - PODIUM_STEPS * PODIUM_TREAD - 0.1 }), [sizes])
   const nd = geo.nd
-  const places = useMemo(() => resolvePlacements(sizes, geo, room.niche === 'right' ? 1 : 0), [sizes, geo, room.niche])
-  // Nischenhöhe nach dem höchsten Schrank (hängende Schränke werden ggf. abgesenkt)
-  const nh = Math.min(ROOM_H - 0.35, Math.max(2.4, ...sizes.map((s) => {
-    const dropY = s.lift > 0.2 ? Math.max(-s.lift + 0.05, Math.min(0, 3.0 - (s.lift + s.H))) : 0
-    return s.lift + dropY + s.H + 0.3
-  })))
-  const off = NICHE_INNER + geo.nw / 2
+  const places = useMemo(() => resolvePlacements(sizes, geo, 0), [sizes, geo])
+  const nh = NICHE_H
   const niches: Niche[] = [
-    { x: -off, w: geo.nw, h: nh, slots: geo.slotX[0], slotW: geo.slotW },
-    { x: off, w: geo.nw, h: nh, slots: geo.slotX[1], slotW: geo.slotW },
+    { x: geo.nicheX[0], w: geo.nw, h: nh },
+    { x: geo.nicheX[1], w: geo.nw, h: nh, entrance: true },
   ]
+  const setRoom = useRackStore((s) => s.setRoom)
+  const doorOpen = !!room.serverDoor
+  const toggleDoor = () => setRoom({ serverDoor: !doorOpen })
+  const lookup = props.lookup
+  const status = serverRoomStatus(racks.filter((r) => places.get(r.id)?.slot), lookup)
   const gallery = useMemo(() => galleryGeometry(X0, X1, nd + ROOM_LEN), [nd])
-  const active = places.get(props.rack.id) ?? { x: geo.slotX[0][0], z: 0.5, rotDeg: 0 }
+  const active = places.get(props.rack.id) ?? { x: geo.nicheX[1], z: 0.5, rotDeg: 0 }
   const rackX = active.x
+  // Standpunkt vor dem aktiven Schrank: in der Halle 2 m vor der Front, im Serverraum schräg davor im Kaltgang
+  const ry = THREE.MathUtils.degToRad(active.rotDeg)
   const act = sizes.find((s) => s.id === props.rack.id)
-  const centerY = Math.min((act?.lift ?? 0) + (act?.H ?? 2) / 2, 1.5)
-  const focusTarget = useMemo<Vec3>(() => [active.x, centerY, active.z + 0.8], [active.x, active.z, centerY])
-  const focus = useMemo(() => ({ key: props.rack.id, target: focusTarget }), [props.rack.id, focusTarget])
-  const camBounds = useMemo(() => ({ x0: X0 + 0.15, x1: X1 - 0.15, y0: 0.2, y1: ROOM_H - 0.2, z0: nd + 0.05, z1: nd + ROOM_LEN - 0.05 }), [nd])
+  const stand = useMemo(() => {
+    let x = active.x + Math.sin(ry) * ((act?.D ?? 1) / 2 + 2.0)
+    let z = active.z + Math.cos(ry) * ((act?.D ?? 1) / 2 + 2.0)
+    if (active.z < 0) {
+      // gegenüberliegende Gangseite, etwas Richtung Tür: Front schräg im Blick
+      x = geo.server.aisleX + Math.sign(geo.server.aisleX - active.x) * 0.3
+      z = Math.min(-0.45, active.z + 2.0)
+      if (z - active.z < 1.2) z = active.z - 2.0
+    }
+    // Blick zur Schrankmitte (Vorwärtsrichtung der Kamera ist (−sin yaw, −cos yaw))
+    const yaw = Math.atan2(-(active.x - x), -(active.z - z))
+    return { key: props.rack.id, x, z, yaw, pitch: -0.08 }
+  }, [props.rack.id, active.x, active.z, ry, act?.D, geo.server.aisleX])
+  // beim Ziehen eines Schranks nicht gleichzeitig umsehen
+  const grabbing = useRef(false)
   const [drag, setDrag] = useState<{ id: string; dx: number; dz: number; x: number; z: number } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   // Schattenkarte nur neu zeichnen, wenn sich im Raum etwas bewegt (statt in jedem Bild)
@@ -993,10 +1073,11 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     const list = [...studioObstacles(nd), ...galleryObstacles(gallery).ground]
     for (const s of sizes) {
       const p = places.get(s.id)
-      if (p && !p.slot) list.push(footprint(p, s))
+      if (p) list.push(footprint(p, s))
     }
+    list.push(...serverObstacles(geo, doorOpen))
     return list
-  }, [nd, gallery, sizes, places])
+  }, [nd, gallery, sizes, places, geo, doorOpen])
   const upper = useMemo(() => {
     const { island, storage } = studioLayout(nd)
     // eng an den echten Möbeln: Arbeitsplatte (mit Überstand) und die drei Hocker einzeln, damit man direkt an den Tisch treten kann
@@ -1016,6 +1097,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     const p = places.get(id)
     if (!p) return
     setNotice(null)
+    grabbing.current = true
     setDrag({ id, dx: point.x - p.x, dz: point.z - p.z, x: p.x, z: p.z })
   }
   const release = () => {
@@ -1032,6 +1114,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
       }
     }
     setDrag(null)
+    grabbing.current = false
     document.body.style.cursor = ''
   }
   useEffect(() => {
@@ -1046,7 +1129,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     <Canvas
       shadows
       dpr={[1, 1.5]}
-      camera={{ position: [rackX < 0 ? -4.5 : -2, 2.0, nd + 6.2], fov: 60, near: 0.05, far: 300 }}
+      camera={{ position: [0, EYE_H, nd + 6], fov: 60, near: 0.05, far: 300 }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}
       fallback={<div className="canvas-fallback">WebGL wird von diesem Browser nicht unterstützt.</div>}
     >
@@ -1072,8 +1155,9 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
       {[nd + 3.5, nd + 8, nd + 12.5].map((pz) => (
         <pointLight key={pz} position={[0, 4.2, pz]} intensity={2.4} distance={12} color="#ffd9b0" />
       ))}
-      <Spot position={[rackX, TRUSS_Y - 0.3, nd + 2]} target={[rackX, 1.0, nd - 0.2]} angle={0.45} intensity={26} distance={8} color="#fff2e0" />
+      <Spot position={[geo.nicheX[1], TRUSS_Y - 0.3, nd + 2]} target={[geo.nicheX[1], 1.0, nd - 0.2]} angle={0.45} intensity={26} distance={8} color="#fff2e0" />
       <Studio nd={nd} niches={niches} gallery={gallery} onOpenStorage={onOpenStorage} storageCount={storageCount} />
+      <ServerRoom geo={geo} nh={nh} wallColor={WALL} doorOpen={doorOpen} onToggleDoor={toggleDoor} status={status} />
       {racks.map((r) => {
         const p = places.get(r.id)
         if (!p) return null
@@ -1084,7 +1168,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
             rack={r}
             place={dragging ? { x: drag.x, z: drag.z, rotDeg: p.slot ? 0 : p.rotDeg } : p}
             active={r.id === props.rack.id}
-            moveMode={moveMode && !walk}
+            moveMode={moveMode}
             dragging={dragging}
             onGrab={grab}
             onActivate={onActivate}
@@ -1104,18 +1188,7 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      {walk ? (
-        <WalkControls nd={nd} obstacles={obstacles} upper={upper} gallery={gallery} />
-      ) : (
-        <>
-          <CameraRig
-            bounds={camBounds}
-            initialTarget={focusTarget}
-            focus={focus}
-            enabled={!drag}
-          />
-        </>
-      )}
+      <WalkControls nd={nd} obstacles={obstacles} upper={upper} gallery={gallery} zones={walkZones(geo)} stand={stand} grabbing={grabbing} />
     </Canvas>
     {notice && <div className="room-notice glass" role="status">{notice}</div>}
     </>

@@ -12,11 +12,18 @@ describe('Galerie', () => {
     expect(GAL_DEPTH).toBe(8.5)
   })
 
-  it('Treppe steigt gleichmäßig bis zur Galeriehöhe', () => {
-    const x = (g.stair.x0 + g.stair.x1) / 2
-    expect(floorAt(g, x, g.stair.zb, 0)).toBe(0)
-    expect(floorAt(g, x, (g.stair.zb + g.stair.zt) / 2, 0)).toBeCloseTo(GAL_Y / 2)
-    expect(floorAt(g, x, g.stair.zt, 0)).toBeCloseTo(GAL_Y)
+  it('Treppe: doppelt breit, Podest auf halber Höhe, unterer Lauf 90° in den Raum', () => {
+    const s = g.stair
+    expect(s.x1 - s.x0).toBeCloseTo(2.3)
+    const mx = (s.x0 + s.x1) / 2
+    const mz = (s.zp + s.zl) / 2
+    expect(floorAt(g, mx, s.zt, GAL_Y)).toBeCloseTo(GAL_Y)
+    expect(floorAt(g, mx, (s.zl + s.zt) / 2, GAL_Y)).toBeCloseTo(GAL_Y * 0.75)
+    expect(floorAt(g, mx, mz, GAL_Y / 2)).toBeCloseTo(GAL_Y / 2)
+    expect(floorAt(g, (s.x1 + s.xe) / 2, mz, 1)).toBeCloseTo(GAL_Y / 4)
+    expect(floorAt(g, s.xe + 0.1, mz, 0)).toBe(0)
+    // gleichmäßig: keine Stufe höher als 0,45 m zwischen zwei Punkten im Abstand einer Trittbreite
+    for (let x = s.x1; x < s.xe; x += TREAD) expect(Math.abs(floorAt(g, x, mz, 1) - floorAt(g, x + TREAD, mz, 1))).toBeLessThan(0.45)
   })
 
   it('unter der Galerie steht man auf dem Podest, oben bleibt man oben', () => {

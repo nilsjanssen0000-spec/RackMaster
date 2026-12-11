@@ -42,7 +42,6 @@ export function RackDesigner() {
   const setRoom = useRackStore((s) => s.setRoom)
 
   const [doorsOpen, setDoorsOpen] = useState(false)
-  const [walk, setWalk] = useState(false)
   const [moveMode, setMoveMode] = useState(false)
   const setRackPlacement = useRackStore((s) => s.setRackPlacement)
   const createRack = useRackStore((s) => s.createRack)
@@ -210,25 +209,20 @@ export function RackDesigner() {
       <div className="viewport">
         <div className="viewport-toolbar">
           <div className="segmented" role="group" aria-label="Ansicht">
-            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => { setRoom({ enabled: false }); setWalk(false) }}>Studio</button>
+            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Studio</button>
             <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
           </div>
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
           <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls}>Seitenwände {showWalls ? 'ausblenden' : 'einblenden'}</button>
           {room.enabled && (
-            <button type="button" className={`chip${walk ? ' on' : ''}`} onClick={() => { setWalk((v) => !v); setMoveMode(false) }} aria-pressed={walk} title="Mit W A S D durch den Raum laufen">
-              {walk ? 'Laufmodus beenden' : 'Laufmodus (WASD)'}
-            </button>
-          )}
-          {room.enabled && !walk && (
             <button type="button" className={`chip${moveMode ? ' on' : ''}`} onClick={() => setMoveMode((v) => !v)} aria-pressed={moveMode} title="Schränke mit der Maus im Raum verschieben">
               {moveMode ? 'Verschieben beenden' : 'Schränke verschieben'}
             </button>
           )}
         </div>
-        {room.enabled && moveMode && !walk && (
+        {room.enabled && moveMode && (
           <div className="move-bar glass" role="group" aria-label="Schrank im Raum">
-            <span>Schrank ziehen: rastet in freie Nischen ein oder steht frei im Raum · <b>{rack.name}</b></span>
+            <span>Schrank ziehen: rastet auf freien Stellplätzen im Serverraum ein oder steht frei im Raum · <b>{rack.name}</b></span>
             <button type="button" className="chip" disabled={rack.placement?.mode !== 'free'} onClick={() => {
               const p = rack.placement
               if (p?.mode === 'free') setRackPlacement(rack.id, { ...p, rotDeg: (p.rotDeg + 90) % 360 })
@@ -237,19 +231,14 @@ export function RackDesigner() {
             <button type="button" className="chip" onClick={() => setActive(createRack(`Schrank ${racks.length + 1}`, { ...rack.config }))}>+ Neuer Schrank</button>
           </div>
         )}
-        {room.enabled && walk && (
+        {room.enabled && !moveMode && (
           <div className="walk-hint glass" aria-live="polite">
             <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
           </div>
         )}
-        {room.enabled && !walk && !moveMode && (
-          <div className="walk-hint glass" aria-live="polite">
-            <b>W A S D</b> bewegen · <b>Q/E</b> drehen · <b>Maus ziehen</b> umsehen · <b>Rechtsklick ziehen</b> verschieben · <b>Shift</b> schneller
-          </div>
-        )}
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
-            ? <RoomScene room={room} walk={walk} racks={racks} onActivate={setActive} moveMode={moveMode && !walk} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
+            ? <RoomScene room={room} racks={racks} onActivate={setActive} moveMode={moveMode} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
         {room.enabled && <RoomControls />}

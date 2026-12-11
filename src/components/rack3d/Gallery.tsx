@@ -141,8 +141,6 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
   const rail = 1.05
   // Brüstung: Öffnung an der Treppe
   const railSegs: [number, number][] = [[stair.x1, x1 - 0.05]]
-  const steps = Array.from({ length: STEPS }, (_, i) => i)
-  const rise = GAL_Y / STEPS
   const downlights: [number, number][] = []
   for (let x = x0 + 1.4; x < x1 - 0.8; x += 2.4) for (let z = g0 + 1.2; z < z1 - 0.6; z += 2.2) downlights.push([x, z])
   return (
@@ -238,46 +236,99 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
           </mesh>
         </group>
       ))}
-      {/* Treppe: frei auskragende Eichenstufen an der Wand, Glaswange zur Raumseite */}
-      {steps.map((i) => {
-        const z = stair.zb + (i + 0.5) * TREAD
-        const y = (i + 1) * rise
-        return (
-          <group key={i}>
-            {/* einzelne Eichenstufe mit Schattenfuge zur nächsten, leicht wechselnder Farbton, dunkle Vorderkante */}
-            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.04, z - 0.006]} castShadow receiveShadow>
-              <boxGeometry args={[STAIR_W, 0.08, TREAD - 0.022]} />
-              <meshStandardMaterial color={TREAD_TONES[i % TREAD_TONES.length]} roughness={0.55} />
-            </mesh>
-            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.04, z + TREAD / 2 - 0.018]}>
-              <boxGeometry args={[STAIR_W + 0.002, 0.082, 0.006]} />
-              <meshStandardMaterial color="#4a3020" roughness={0.6} />
-            </mesh>
-            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.075, z + TREAD / 2 - 0.03]}>
-              <boxGeometry args={[STAIR_W - 0.1, 0.008, 0.01]} />
-              <meshStandardMaterial color="#ffd9a8" emissive="#ffc98a" emissiveIntensity={2.5} toneMapped={false} />
-            </mesh>
-          </group>
-        )
-      })}
-      {/* Glaswange und Handlauf entlang der Treppe */}
-      {(() => {
-        const len = Math.hypot(stair.zt - stair.zb, GAL_Y)
-        const ang = Math.atan2(GAL_Y, stair.zt - stair.zb)
-        const mid: [number, number, number] = [stair.x1 + 0.02, GAL_Y / 2 + 0.55, (stair.zb + stair.zt) / 2]
-        return (
-          <group position={mid} rotation={[-ang, 0, 0]}>
-            <mesh>
-              <boxGeometry args={[0.016, 0.95, len]} />
-              <meshPhysicalMaterial color="#c8d8e0" transparent opacity={0.16} roughness={0.04} depthWrite={false} />
-            </mesh>
-            <mesh position={[0, 0.5, 0]}>
-              <boxGeometry args={[0.06, 0.045, len]} />
-              <meshStandardMaterial color="#141415" metalness={0.7} roughness={0.3} />
-            </mesh>
-          </group>
-        )
-      })()}
+      {/* Treppe: oberer Lauf an der Lamellenwand, Zwischenpodest, unterer Lauf 90° gedreht in den Raum */}
+      <StairFlights geo={geo} concrete={concrete} />
+    </group>
+  )
+}
+
+/** Eine Eichenstufe mit Schattenfuge, dunkler Vorderkante und Lichtfuge darunter. dir: Laufrichtung (Vorderkante zeigt dorthin) */
+function Tread({ x, y, z, along, tone }: { x: number; y: number; z: number; along: 'z' | 'x'; tone: string }) {
+  const w = STAIR_W
+  const d = TREAD - 0.022
+  const size: [number, number, number] = along === 'z' ? [w, 0.08, d] : [d, 0.08, w]
+  const nose: [number, number, number] = along === 'z' ? [w + 0.002, 0.082, 0.006] : [0.006, 0.082, w + 0.002]
+  const led: [number, number, number] = along === 'z' ? [w - 0.1, 0.008, 0.01] : [0.01, 0.008, w - 0.1]
+  // Vorderkante: beim oberen Lauf zur Galerie hin unten (−z), beim unteren Lauf Richtung +x
+  const nz = along === 'z' ? -d / 2 : 0
+  const nx = along === 'x' ? d / 2 : 0
+  return (
+    <group position={[x, y, z]}>
+      <mesh position={[0, -0.04, 0]} castShadow receiveShadow>
+        <boxGeometry args={size} />
+        <meshStandardMaterial color={tone} roughness={0.55} />
+      </mesh>
+      <mesh position={[nx, -0.04, nz]}>
+        <boxGeometry args={nose} />
+        <meshStandardMaterial color="#4a3020" roughness={0.6} />
+      </mesh>
+      <mesh position={[nx * 0.9, -0.075, nz * 0.9]}>
+        <boxGeometry args={led} />
+        <meshStandardMaterial color="#ffd9a8" emissive="#ffc98a" emissiveIntensity={2.5} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Glaswange mit Handlauf zwischen zwei Punkten (Höhe ist die Lauflinie) */
+function GlassRail({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+  const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2]
+  const run = Math.hypot(dx, dz)
+  const len = Math.hypot(run, dy)
+  const yaw = Math.atan2(dx, dz)
+  const pitch = -Math.atan2(dy, run)
+  const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + 0.55, (from[2] + to[2]) / 2]
+  return (
+    <group position={mid} rotation={[0, yaw, 0]}>
+      <group rotation={[pitch, 0, 0]}>
+        <mesh>
+          <boxGeometry args={[0.016, 0.95, len]} />
+          <meshPhysicalMaterial color="#c8d8e0" transparent opacity={0.16} roughness={0.04} depthWrite={false} />
+        </mesh>
+        <mesh position={[0, 0.5, 0]}>
+          <boxGeometry args={[0.06, 0.045, len]} />
+          <meshStandardMaterial color="#141415" metalness={0.7} roughness={0.3} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+function StairFlights({ geo, concrete }: { geo: GalleryGeo; concrete: THREE.Texture }) {
+  const s = geo.stair
+  const n = STEPS / 2
+  const rise = GAL_Y / STEPS
+  const half = GAL_Y / 2
+  const cx = (s.x0 + s.x1) / 2
+  const pz = (s.zp + s.zl) / 2
+  return (
+    <group>
+      {/* oberer Lauf: Stufe i liegt bei z = zl + (i+0.5)·Tritt, Höhe half + (i+1)·Steigung */}
+      {Array.from({ length: n }, (_, i) => (
+        <Tread key={`o${i}`} x={cx} y={half + (i + 1) * rise} z={s.zl + (i + 0.5) * TREAD} along="z" tone={TREAD_TONES[i % TREAD_TONES.length]} />
+      ))}
+      {/* Zwischenpodest auf halber Höhe, getragen von einem Betonpfeiler */}
+      <mesh position={[cx, half - 0.06, pz]} castShadow receiveShadow>
+        <boxGeometry args={[STAIR_W, 0.12, s.zl - s.zp]} />
+        <meshStandardMaterial color="#7d593b" roughness={0.55} />
+      </mesh>
+      <mesh position={[cx, half - 0.125, s.zp + 0.004]}>
+        <boxGeometry args={[STAIR_W - 0.1, 0.008, 0.01]} />
+        <meshStandardMaterial color="#ffd9a8" emissive="#ffc98a" emissiveIntensity={2.5} toneMapped={false} />
+      </mesh>
+      <mesh position={[s.x1 - 0.25, (half - 0.12) / 2, s.zp + 0.25]} castShadow>
+        <boxGeometry args={[0.34, half - 0.12, 0.34]} />
+        <meshStandardMaterial map={concrete} color="#e4e2de" roughness={0.88} />
+      </mesh>
+      {/* unterer Lauf: 90° gedreht, führt vom Podest nach +x in den Raum hinunter */}
+      {Array.from({ length: n }, (_, i) => (
+        <Tread key={`u${i}`} x={s.x1 + (i + 0.5) * TREAD} y={half - i * rise} z={pz} along="x" tone={TREAD_TONES[(i + 1) % TREAD_TONES.length]} />
+      ))}
+      {/* Glaswangen: oberer Lauf zur Raumseite, Podest und unterer Lauf beidseitig */}
+      <GlassRail from={[s.x1 + 0.02, half, s.zl]} to={[s.x1 + 0.02, GAL_Y, s.zt]} />
+      <GlassRail from={[s.x0, half, s.zp - 0.02]} to={[s.x1, half, s.zp - 0.02]} />
+      <GlassRail from={[s.x1, half, s.zp - 0.02]} to={[s.xe, 0, s.zp - 0.02]} />
+      <GlassRail from={[s.x1, half, s.zl + 0.02]} to={[s.xe, 0, s.zl + 0.02]} />
     </group>
   )
 }

@@ -274,8 +274,10 @@ export interface RoomSettings {
   enabled: boolean
   /** veraltet (frühere Wohnraum-Ansicht), wird nicht mehr verwendet */
   wallOffset: number
-  /** Nische links oder rechts vom Pflanzenbild */
+  /** veraltet: früher Nische links/rechts, die Stellplätze liegen jetzt im Serverraum */
   niche?: 'left' | 'right'
+  /** Glastür zum Serverraum offen */
+  serverDoor?: boolean
 }
 
 export const DEFAULT_ROOM: RoomSettings = { enabled: false, wallOffset: 0, niche: 'left' }
@@ -301,7 +303,7 @@ export const useRackStore = create<RackState>()(
         companyName: '',
         blockedAt: null,
         room: { ...DEFAULT_ROOM },
-        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', ...patch } })),
+        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', serverDoor: s.room.serverDoor ?? false, ...patch } })),
         resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled } })),
         storage: [],
         saveStorageItem: (item) => {

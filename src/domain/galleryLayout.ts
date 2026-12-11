@@ -6,9 +6,11 @@ export const GAL_Y = 3.8
 /** Galerie reicht bis etwa zur Lounge (Nils' Wunsch 2026-12-11) */
 export const GAL_DEPTH = 8.5
 export const DECK = 0.28
+/** Stufen gesamt (zwei Läufe à STEPS/2 mit Podest dazwischen) */
 export const STEPS = 20
 export const TREAD = 0.2
-export const STAIR_W = 1.15
+/** doppelt so breit wie zuvor (Nils' Wunsch 2026-12-11) */
+export const STAIR_W = 2.3
 /** Holzpodest (Büro) unter der Galerie über die ganze Raumbreite */
 export const PODIUM_H = 0.45
 export const PODIUM_STEPS = 3
@@ -25,7 +27,11 @@ export interface GalleryGeo {
   z1: number
   x0: number
   x1: number
-  stair: { x0: number; x1: number; zb: number; zt: number }
+  /**
+   * Viertelgewendelte Treppe: oberer Lauf an der Lamellenwand von der Galeriekante (zt) nach vorn bis zl,
+   * Zwischenpodest auf halber Höhe (z von zp bis zl), unterer Lauf 90° gedreht in den Raum (x von x1 bis xe).
+   */
+  stair: { x0: number; x1: number; zt: number; zl: number; zp: number; xe: number }
   /** Podest: Stufen von z0 bis zTop, oben eben bis z1 */
   podium: { z0: number; zTop: number; h: number }
   /** x-Positionen der Betonpfeiler */
@@ -42,7 +48,7 @@ export function galleryGeometry(x0: number, x1: number, zFront: number): Gallery
     z1: zFront,
     x0,
     x1,
-    stair: { x0: sx0, x1: sx0 + STAIR_W, zb: g0 - STEPS * TREAD, zt: g0 },
+    stair: { x0: sx0, x1: sx0 + STAIR_W, zt: g0, zl: g0 - (STEPS / 2) * TREAD, zp: g0 - (STEPS / 2) * TREAD - STAIR_W, xe: sx0 + STAIR_W + (STEPS / 2) * TREAD },
     podium: { z0: g0 - 0.2 - PODIUM_STEPS * PODIUM_TREAD, zTop: g0 - 0.2, h: PODIUM_H },
     columns: [-5.2, 0.4, 5.6],
     columnZ: g0 - 0.2 + PILLAR / 2 + 0.08,
@@ -57,12 +63,20 @@ export function podiumAt(g: GalleryGeo, z: number): number {
   return ((z - p.z0) / (p.zTop - p.z0)) * p.h
 }
 
+/** Höhe der Treppe (Läufe als Rampe, Podest eben) an (x, z), sonst null */
+export function stairAt(g: GalleryGeo, x: number, z: number): number | null {
+  const s = g.stair
+  const half = GAL_Y / 2
+  if (x >= s.x0 && x <= s.x1 && z >= s.zl && z <= s.zt + 0.05) return half + Math.min(1, Math.max(0, (z - s.zl) / (s.zt - s.zl))) * half
+  if (x >= s.x0 && x <= s.x1 && z >= s.zp && z < s.zl) return half
+  if (x > s.x1 && x <= s.xe && z >= s.zp && z <= s.zl) return half * (1 - Math.min(1, Math.max(0, (x - s.x1) / (s.xe - s.x1))))
+  return null
+}
+
 /** Bodenhöhe beim Laufen: Treppe als Rampe, oben die Galerie (nur wenn man schon oben ist), unten das Podest */
 export function floorAt(g: GalleryGeo, x: number, z: number, current: number): number {
-  const s = g.stair
-  if (x >= s.x0 && x <= s.x1 && z >= s.zb && z <= s.zt + 0.05) {
-    return Math.min(1, Math.max(0, (z - s.zb) / (s.zt - s.zb))) * GAL_Y
-  }
+  const s = stairAt(g, x, z)
+  if (s !== null) return s
   if (z > g.g0 && current > GAL_Y / 2) return GAL_Y
   return podiumAt(g, z)
 }
