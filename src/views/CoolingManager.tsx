@@ -79,7 +79,7 @@ export function CoolingManager() {
             <input type="number" min={0} step={100} value={cfg.coolingCapacityW} onChange={(e) => updateCooling(rack.id, { coolingCapacityW: num(e.target.value, 0, 1_000_000) })} />
           </label>
           <label className="check-row"><input type="checkbox" checked={cfg.containment} onChange={(e) => updateCooling(rack.id, { containment: e.target.checked })} /> Kalt-/Warmgang-Einhausung</label>
-          <p className="muted small">Verschiebe die Zulufttemperatur, um z. B. einen teilweisen Ausfall der Klimatisierung durchzuspielen. Türart, Lücken und Lüftereinschübe aus dem Rack Designer fließen mit ein.</p>
+          <p className="muted small">Verschiebe die Zulufttemperatur, um z. B. einen teilweisen Ausfall der Klimatisierung durchzuspielen. Türart, Lücken und Lüftereinschübe aus dem Studio fließen mit ein.</p>
 
           <h3>Hinweise</h3>
           {cooling.hints.length ? (
@@ -119,7 +119,7 @@ export function CoolingManager() {
       <div className="cooling-extra">
         <div className="card">
           <h3>Lüfterpositionen</h3>
-          <p className="muted small">Lüfter am Schrank (Dach, Türen, Boden). Lüftereinschübe im Schrank platzierst du im Rack Designer. Gesamt: <b>{fmtInt(cooling.fanAirflowM3h)} m³/h</b> bei {fmtInt(cooling.airflowM3h)} m³/h Luftbedarf.</p>
+          <p className="muted small">Lüfter am Schrank (Dach, Türen, Boden). Lüftereinschübe im Schrank platzierst du im Studio. Gesamt: <b>{fmtInt(cooling.fanAirflowM3h)} m³/h</b> bei {fmtInt(cooling.airflowM3h)} m³/h Luftbedarf.</p>
           <table className="table compact">
             <thead><tr><th>Position</th><th className="num">Anzahl</th><th className="num">m³/h je Lüfter</th><th /></tr></thead>
             <tbody>

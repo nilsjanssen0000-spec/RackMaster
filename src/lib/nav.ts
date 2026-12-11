@@ -4,7 +4,7 @@ export type NavGroup = 'Planung' | 'Infrastruktur' | 'Betrieb' | 'Ausgabe' | 'Sy
 
 export const NAV: { id: ViewId; label: string; hint: string; ready: boolean; group: NavGroup }[] = [
   { id: 'dashboard', label: 'Dashboard', hint: 'Übersicht aller Serverschränke', ready: true, group: 'Planung' },
-  { id: 'designer', label: 'Rack Designer', hint: '3D-Serverschrank konfigurieren', ready: true, group: 'Planung' },
+  { id: 'designer', label: 'Studio', hint: '3D-Serverschrank konfigurieren', ready: true, group: 'Planung' },
   { id: 'rack-library', label: 'Rack Library', hint: 'Vorlagen und Rackmodelle', ready: true, group: 'Planung' },
   { id: 'hardware', label: 'Hardware Library', hint: 'Geräte und Komponenten', ready: true, group: 'Planung' },
   { id: 'network', label: 'Network Planner', hint: 'Netzwerkplanung', ready: true, group: 'Infrastruktur' },

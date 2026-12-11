@@ -223,7 +223,7 @@ function HardwareForm({ initial, onSave, onCancel }: {
             ) : (
               <input type="url" value={hw.modelUrl ?? ''} placeholder="https://…/modell.glb" aria-label="3D-Modell-Adresse" onChange={(e) => set('modelUrl', e.target.value || undefined)} />
             )}
-            <span className="tiny muted">Wird im Rack Designer auf Höhe, Breite und Tiefe des Geräts eingepasst.</span>
+            <span className="tiny muted">Wird im Studio auf Höhe, Breite und Tiefe des Geräts eingepasst.</span>
           </div>
         </div>
         {error && <p className="form-error" role="alert">{error}</p>}

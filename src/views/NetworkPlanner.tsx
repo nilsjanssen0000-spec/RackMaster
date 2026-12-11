@@ -276,7 +276,7 @@ function NodePanel({ rack, node, lookup, onClose }: { rack: Rack; node: TopoNode
       {error && <p className="form-error" role="alert">{error}</p>}
       {saved && <p className="text-ok" role="status">Gespeichert.</p>}
       <div className="row gap end">
-        <button type="button" className="btn" onClick={() => { selectDevice(node.id); navigate('designer') }}>Im Rack Designer zeigen</button>
+        <button type="button" className="btn" onClick={() => { selectDevice(node.id); navigate('designer') }}>Im Studio zeigen</button>
         <button type="submit" className="btn primary">Speichern</button>
       </div>
 

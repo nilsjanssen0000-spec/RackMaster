@@ -51,7 +51,7 @@ export function Inventory() {
     <section className="page">
       <header className="page-head">
         <h1>Inventory</h1>
-        <p className="muted">Hardwareinventar aller Schränke. Hostname und Position pflegst du im Rack Designer, Inventardaten hier.</p>
+        <p className="muted">Hardwareinventar aller Schränke. Hostname und Position pflegst du im Studio, Inventardaten hier.</p>
       </header>
 
       <div className="kpis">
@@ -112,7 +112,7 @@ export function Inventory() {
                   <td className="num">{r.priceEur != null ? fmtEur(r.priceEur) : '–'}</td>
                   <td className="actions">
                     <button type="button" className="icon-btn" title="Inventardaten bearbeiten" aria-label={`Inventardaten von ${r.name} bearbeiten`} onClick={() => setEditing(r)}><Icon name="edit" /></button>
-                    <button type="button" className="icon-btn" title="Im Rack Designer zeigen" aria-label={`${r.name} im Rack Designer zeigen`} onClick={() => { setActive(r.rack.id); selectDevice(r.device.id); navigate('designer') }}><Icon name="designer" /></button>
+                    <button type="button" className="icon-btn" title="Im Studio zeigen" aria-label={`${r.name} im Studio zeigen`} onClick={() => { setActive(r.rack.id); selectDevice(r.device.id); navigate('designer') }}><Icon name="designer" /></button>
                   </td>
                 </tr>
               )

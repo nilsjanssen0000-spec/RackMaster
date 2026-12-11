@@ -209,7 +209,7 @@ export function RackDesigner() {
       <div className="viewport">
         <div className="viewport-toolbar">
           <div className="segmented" role="group" aria-label="Ansicht">
-            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Studio</button>
+            <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Schrank</button>
             <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
           </div>
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
