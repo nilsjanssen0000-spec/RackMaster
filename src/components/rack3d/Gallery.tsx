@@ -2,16 +2,48 @@ import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 
 /*
- * Galerie (Empore) an der Rückwand des Studios: Stahlbetondecke auf 3,4 m mit Fischgrät-Parkett aus
- * Nussbaum, Glasbrüstung mit Handlauf, schlanke Stahlstützen und eine Treppe mit frei auskragenden
+ * Galerie (Empore) an der Rückwand des Studios: Stahlbetondecke mit grauen Bodenplatten wie im
+ * Serverraum (vereinzelt rote Platten), Glasbrüstung mit Handlauf, schlanke Stahlstützen und eine Treppe mit frei auskragenden
  * Eichenstufen entlang der Lamellenwand. Darunter ein Holzpodest mit dem Büro, getragen von hellen
  * Betonpfeilern. Maße in Metern.
  */
 
-import { DECK, GAL_Y, PILLAR, PODIUM_STEPS, PODIUM_TREAD, STAIR_W, STEPS, TREAD } from '../../domain/galleryLayout'
+import { DECK, GAL_Y, redTileMap, PILLAR, PODIUM_STEPS, PODIUM_TREAD, STAIR_W, STEPS, TREAD } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
 
 const TREAD_TONES = ['#8a6444', '#7d593b', '#94704e', '#836042']
+
+/** Galerieboden: graue Platten 60 × 60 cm wie im Serverraum, vereinzelt rote Platten */
+function useGalleryTileTexture(width: number, depth: number) {
+  const tex = useMemo(() => {
+    const cols = Math.max(1, Math.round(width / 0.6))
+    const rows = Math.max(1, Math.round(depth / 0.6))
+    const P = 64
+    const c = document.createElement('canvas')
+    c.width = cols * P
+    c.height = rows * P
+    const g = c.getContext('2d')!
+    const red = redTileMap(cols, rows)
+    let v = 99
+    const rnd = () => { v = (v * 16807) % 2147483647; return v / 2147483647 }
+    for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) {
+      const x = k * P
+      const y = r * P
+      g.fillStyle = red[r][k] ? '#9a1620' : '#4a4d52'
+      g.fillRect(x, y, P, P)
+      for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(20,21,24,${rnd() * 0.25})`; g.fillRect(x + rnd() * P, y + rnd() * P, 1.5, 1.5) }
+      g.strokeStyle = '#26282c'
+      g.lineWidth = 1.5
+      g.strokeRect(x + 0.75, y + 0.75, P - 1.5, P - 1.5)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }, [width, depth])
+  useEffect(() => () => tex.dispose(), [tex])
+  return tex
+}
 
 function useHerringboneTexture() {
   const tex = useMemo(() => {
@@ -119,13 +151,7 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
   const { g0, z1, x0, x1, stair, podium } = geo
   const depth = z1 - g0
   const width = x1 - x0
-  const deckTex = useMemo(() => {
-    const t = wood.clone()
-    t.repeat.set(width / 1.6, depth / 1.6)
-    t.needsUpdate = true
-    return t
-  }, [wood, width, depth])
-  useEffect(() => () => deckTex.dispose(), [deckTex])
+  const deckTex = useGalleryTileTexture(width, depth)
   const podDepth = z1 - podium.zTop
   const podTex = useMemo(() => {
     const t = wood.clone()
@@ -152,7 +178,7 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
       </mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, GAL_Y + 0.002, cz]} receiveShadow>
         <planeGeometry args={[width, depth]} />
-        <meshStandardMaterial map={deckTex} roughness={0.42} metalness={0} />
+        <meshStandardMaterial map={deckTex} roughness={0.55} metalness={0} />
       </mesh>
       {/* Stirnseite in schwarzem Stahl, darunter warme LED-Linie */}
       <mesh position={[cx, GAL_Y - DECK / 2, g0 - 0.01]}>

@@ -92,3 +92,15 @@ export function galleryObstacles(g: GalleryGeo): { ground: Rect[]; upper: Rect[]
   return { ground, upper }
 }
 
+
+/** Galerieboden: welche 60-cm-Platten rot sind; selten (ca. 9 %), nie zwei nebeneinander oder diagonal benachbart */
+export function redTileMap(cols: number, rows: number, seed = 7): boolean[][] {
+  let v = seed
+  const rnd = () => { v = (v * 16807) % 2147483647; return v / 2147483647 }
+  const m = Array.from({ length: rows }, () => Array<boolean>(cols).fill(false))
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const near = [[-1, -1], [-1, 0], [-1, 1], [0, -1]].some(([dr, dc]) => m[r + dr]?.[c + dc])
+    if (!near && rnd() < 0.09) m[r][c] = true
+  }
+  return m
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GAL_DEPTH, GAL_Y, PODIUM_H, STEPS, TREAD, floorAt, galleryGeometry, galleryObstacles } from './galleryLayout'
+import { GAL_DEPTH, GAL_Y, PODIUM_H, STEPS, TREAD, floorAt, galleryGeometry, galleryObstacles, redTileMap } from './galleryLayout'
 
 describe('Galerie', () => {
   const g = galleryGeometry(-8, 8, 16)
@@ -37,5 +37,21 @@ describe('Galerie', () => {
   it('Betonpfeiler sind Hindernisse unten und stehen auf dem Podest', () => {
     expect(galleryObstacles(g).ground).toHaveLength(g.columns.length)
     for (const [, , z0] of galleryObstacles(g).ground) expect(z0).toBeGreaterThanOrEqual(g.podium.zTop)
+  })
+})
+
+describe('redTileMap', () => {
+  it('setzt vereinzelt rote Platten, nie benachbart', () => {
+    const m = redTileMap(34, 14)
+    const reds = m.flat().filter(Boolean).length
+    expect(reds).toBeGreaterThan(5)
+    expect(reds).toBeLessThan(60)
+    for (let r = 0; r < m.length; r++) for (let c = 0; c < m[r].length; c++) {
+      if (!m[r][c]) continue
+      for (const [dr, dc] of [[0, 1], [1, -1], [1, 0], [1, 1]]) expect(m[r + dr]?.[c + dc] ?? false).toBe(false)
+    }
+  })
+  it('ist deterministisch', () => {
+    expect(redTileMap(10, 5)).toEqual(redTileMap(10, 5))
   })
 })

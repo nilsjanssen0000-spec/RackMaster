@@ -14,6 +14,8 @@ import type { RackModelProps } from './RackModel'
 import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
 import { PlantWall, USM_DEPTH, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
+import { HifiSet } from './HifiSet'
+import { SPEAKER } from './hifiSize'
 import { Gallery } from './Gallery'
 import { GAL_DEPTH, GAL_Y, PODIUM_H, PODIUM_STEPS, PODIUM_TREAD, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
@@ -538,6 +540,11 @@ function studioObstacles(nd: number): Rect2[] {
   })
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
+  // Standlautsprecher links und rechts vom Sideboard
+  for (const side of [-1, 1]) {
+    const cx = side * (SIDEBOARD_W / 2 + 0.06 + SPEAKER.w / 2)
+    out.push([cx - SPEAKER.w / 2 - 0.02, cx + SPEAKER.w / 2 + 0.02, nd, nd + 0.06 + SPEAKER.d + 0.04])
+  }
   // Pflanze neben dem Treppenantritt
   out.push([X0 + 4.75, X0 + 5.25, nd + 2.45, nd + 2.95])
   // Pflanzen zwischen den Arbeitsplätzen
@@ -671,6 +678,8 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         <group scale={SIDEBOARD_SCALE}>
           <UsmSideboard onOpen={onOpenStorage} itemCount={storageCount} />
         </group>
+        {/* Musikanlage: Lautsprecher, Receiver, MacBook */}
+        <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={0.37 * SIDEBOARD_SCALE} />
       </group>
       <Spot position={[0, TRUSS_Y - 0.2, nd + 2.2]} target={[0, 1.6, nd]} angle={0.5} intensity={26} distance={8} color="#fff0dc" />
 
