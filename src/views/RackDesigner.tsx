@@ -236,6 +236,11 @@ export function RackDesigner() {
             <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
           </div>
         )}
+        {room.enabled && !walk && !moveMode && (
+          <div className="walk-hint glass" aria-live="polite">
+            <b>W A S D</b> bewegen · <b>Q/E</b> drehen · <b>Maus ziehen</b> umsehen · <b>Rechtsklick ziehen</b> verschieben · <b>Shift</b> schneller
+          </div>
+        )}
         <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
           {room.enabled
             ? <RoomScene room={room} walk={walk} racks={racks} onActivate={setActive} moveMode={moveMode && !walk} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />

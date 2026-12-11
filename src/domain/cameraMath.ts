@@ -59,3 +59,8 @@ export function smoothFactor(dt: number, tau: number): number {
 export function wheelPixels(deltaY: number, deltaMode: number): number {
   return deltaMode === 1 ? deltaY * 16 : deltaMode === 2 ? deltaY * 400 : deltaY
 }
+
+/** Winkeldifferenz d in den Bereich [-π, π] bringen (kürzester Drehweg) */
+export function shortestAngle(d: number): number {
+  return d - Math.round(d / (2 * Math.PI)) * 2 * Math.PI
+}

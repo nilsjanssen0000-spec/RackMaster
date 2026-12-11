@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clampToBox, maxDistanceInBox, orbitDirection, orbitFromPositions, smoothFactor, wheelPixels } from './cameraMath'
+import { clampToBox, maxDistanceInBox, orbitDirection, orbitFromPositions, shortestAngle, smoothFactor, wheelPixels } from './cameraMath'
 
 const box = { x0: -10, x1: 10, y0: 0, y1: 6, z0: 0, z1: 16 }
 
@@ -33,5 +33,10 @@ describe('Orbit-Kamera', () => {
   it('normalisiert Mausrad-Einheiten', () => {
     expect(wheelPixels(3, 1)).toBe(48)
     expect(wheelPixels(10, 0)).toBe(10)
+  })
+  it('wählt den kürzesten Drehweg', () => {
+    expect(shortestAngle(0.5)).toBeCloseTo(0.5)
+    expect(shortestAngle(2 * Math.PI - 0.3)).toBeCloseTo(-0.3)
+    expect(shortestAngle(-5 * Math.PI + 0.1)).toBeCloseTo(-Math.PI + 0.1)
   })
 })

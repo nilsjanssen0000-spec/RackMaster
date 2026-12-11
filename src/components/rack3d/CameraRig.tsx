@@ -1,16 +1,23 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import type { Box3, Vec3 } from '../../domain/cameraMath'
-import { clampToBox, maxDistanceInBox, orbitDirection, orbitFromPositions, smoothFactor, wheelPixels } from '../../domain/cameraMath'
+import { clampToBox, shortestAngle, maxDistanceInBox, orbitDirection, orbitFromPositions, smoothFactor, wheelPixels } from '../../domain/cameraMath'
 
 /*
  * Eigene Orbit-Kamera für den Raum. Ziel: so flüssig wie möglich und ohne Wegdriften.
  * - Eingaben ändern nur Sollwerte (yaw, pitch, Abstand, Ziel); die Kamera folgt bildratenunabhängig geglättet.
  * - An Wänden rückt die Kamera näher ans Ziel (Abstand wird nur für die Darstellung gekürzt, der Sollwert bleibt).
  * - Linke Maustaste drehen, rechte Maustaste / Shift / mittlere Taste verschieben, Mausrad oder Trackpad-Pinch zoomen.
+ * - Tastatur: W A S D (oder Pfeile) verschieben den Blickpunkt, Q/E drehen, Shift schneller.
+ * - Beim Einhängen (Start, Ende des Laufmodus) schwenkt die Kamera weich in die zentrierte Grundansicht.
  */
 
 interface Orbit { yaw: number; pitch: number; dist: number; target: Vec3 }
+
+/** Grundansicht: frontal vor dem Ziel, leicht erhöht */
+const HOME_VIEW = { yaw: 0, pitch: 0.2, dist: 5.2 }
+const KEY_ROTATE = 1.5 // rad/s
+const KEY_MOVE = 0.55 // Anteil des Abstands pro Sekunde
 
 const PITCH_MIN = 0.03
 const PITCH_MAX = 1.35
@@ -37,6 +44,7 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
   const initial = useRef(initialTarget)
   // größter Abstand, den die Wände für die Sollrichtung erlauben (gegen eine „tote Zone“ beim Hineinzoomen)
   const room = useRef(Infinity)
+  const keys = useRef<Record<string, boolean>>({})
   useEffect(() => {
     enabledRef.current = enabled
     boundsRef.current = bounds
@@ -54,7 +62,9 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
       dist: Math.min(limits.current.maxDist, Math.max(limits.current.minDist, o.dist)),
       target: t,
     }
-    goal.current = { ...start, target: [...t] as Vec3 }
+    // Ziel ist immer die zentrierte Grundansicht; yaw auf den kürzesten Weg von der aktuellen Richtung legen
+    const homeYaw = start.yaw + shortestAngle(HOME_VIEW.yaw - start.yaw)
+    goal.current = { yaw: homeYaw, pitch: HOME_VIEW.pitch, dist: HOME_VIEW.dist, target: [...t] as Vec3 }
     cur.current = { ...start, target: [...t] as Vec3 }
     // nur beim Einhängen; spätere Zieländerungen laufen über focus
   }, [get])
@@ -118,6 +128,15 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
       g.dist = Math.min(hi, Math.max(lo, from * Math.exp(px * k)))
     }
     const menu = (e: Event) => e.preventDefault()
+    const isField = (t: EventTarget | null) => t instanceof HTMLElement && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)
+    const keyDown = (e: KeyboardEvent) => {
+      if (isField(e.target) || e.ctrlKey || e.metaKey || e.altKey) return
+      if (!CAM_KEYS.has(e.code) && e.code !== 'ShiftLeft' && e.code !== 'ShiftRight') return
+      keys.current[e.code] = true
+      if (e.code.startsWith('Arrow')) e.preventDefault()
+    }
+    const keyUp = (e: KeyboardEvent) => { keys.current[e.code] = false }
+    const blur = () => { keys.current = {} }
 
     el.addEventListener('pointerdown', down)
     window.addEventListener('pointermove', move)
@@ -125,7 +144,13 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
     window.addEventListener('pointercancel', up)
     el.addEventListener('wheel', wheel, { passive: false })
     el.addEventListener('contextmenu', menu)
+    window.addEventListener('keydown', keyDown)
+    window.addEventListener('keyup', keyUp)
+    window.addEventListener('blur', blur)
     return () => {
+      window.removeEventListener('keydown', keyDown)
+      window.removeEventListener('keyup', keyUp)
+      window.removeEventListener('blur', blur)
       el.removeEventListener('pointerdown', down)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', up)
@@ -139,6 +164,22 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
     const g = goal.current
     const c = cur.current
     if (!g || !c) return
+    const kk = keys.current
+    if (enabledRef.current) {
+      const t = Math.min(dt, 0.1)
+      const fast = kk.ShiftLeft || kk.ShiftRight ? 2.2 : 1
+      if (kk.KeyQ) g.yaw += t * KEY_ROTATE * fast
+      if (kk.KeyE) g.yaw -= t * KEY_ROTATE * fast
+      const f = (kk.KeyW || kk.ArrowUp ? 1 : 0) - (kk.KeyS || kk.ArrowDown ? 1 : 0)
+      const r = (kk.KeyD || kk.ArrowRight ? 1 : 0) - (kk.KeyA || kk.ArrowLeft ? 1 : 0)
+      if (f || r) {
+        const step = Math.max(1, Math.min(g.dist, room.current)) * KEY_MOVE * fast * t / Math.hypot(f, r)
+        const sy = Math.sin(g.yaw), cy = Math.cos(g.yaw)
+        // vorwärts = Blickrichtung auf dem Boden, rechts = quer dazu
+        const t2: Vec3 = [g.target[0] + (-sy * f + cy * r) * step, g.target[1], g.target[2] + (-cy * f - sy * r) * step]
+        g.target = clampToBox(t2, boundsRef.current, 0.2)
+      }
+    }
     room.current = maxDistanceInBox(g.target, orbitDirection(g.yaw, g.pitch), boundsRef.current, WALL_MARGIN)
     const k = smoothFactor(Math.min(dt, 0.1), TAU)
     c.yaw += (g.yaw - c.yaw) * k
@@ -158,3 +199,5 @@ export function CameraRig({ bounds, initialTarget, focus, enabled, minDist = 0.9
 
   return null
 }
+
+const CAM_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])
