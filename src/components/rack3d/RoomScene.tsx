@@ -15,7 +15,9 @@ import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
 import { PlantWall, USM_DEPTH_DEEP, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
 import { HifiSet } from './HifiSet'
-import { Bonsai, DeskDivider, GamingPc, HeadphoneStand, MacroPad, PendantBar, PenCup, Rug } from './Office'
+import { DeskDivider, HeadphoneStand, PendantBar, PenCup } from './Office'
+import { MasterDesk } from './MasterDesk'
+import { MASTER, masterChair, masterDeskRects } from './masterDeskSize'
 import { useRedWaveScreen } from './officeScreens'
 import { SPEAKER } from './hifiSize'
 import { Gallery } from './Gallery'
@@ -488,9 +490,9 @@ const SIDEBOARD_SCALE = 1.15
 const SIDEBOARD_W = 3 * USM_ELEMENT_W * SIDEBOARD_SCALE
 
 /** Pflanzen an der Rückwand zwischen den Arbeitsplätzen */
-const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 6.4]
+const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 4.6]
 
-interface DeskPlace { pos: [number, number, number]; rot: number; width: number; kind: 'bench' | 'master' }
+interface DeskPlace { pos: [number, number, number]; rot: number; width: number; kind: 'bench' }
 
 /** Möblierung abhängig von der Nischentiefe (auch für die Kollision im Laufmodus) */
 function studioLayout(nd: number) {
@@ -501,8 +503,9 @@ function studioLayout(nd: number) {
   const desks: DeskPlace[] = [
     { pos: [bench.x, PODIUM_H, bench.z + 0.4], rot: 0, width: 2.6, kind: 'bench' },
     { pos: [bench.x, PODIUM_H, bench.z - 0.4], rot: Math.PI, width: 2.6, kind: 'bench' },
-    { pos: [3.9, PODIUM_H, zFront - 0.55], rot: Math.PI, width: 3.6, kind: 'master' },
   ]
+  // Master-Arbeitsplatz: geschwungener U-Eckschreibtisch in der Ecke Rückwand/Glasfront (Nils' Wunsch 2026-12-11)
+  const master = { x: MASTER.cx, z: zFront - MASTER.back }
   // Lounge vor dem Podest an der Glasfront
   const lounge = { pos: [X1 - 3.0, 0, nd + 3.6] as [number, number, number], rot: -0.5 }
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
@@ -512,13 +515,13 @@ function studioLayout(nd: number) {
   const storage: [number, number] = [-5.0, zFront]
   // zweites USM-Sideboard mit Musikanlage oben an der Galeriebrüstung (Rücken zur Brüstung)
   const upperHifi: [number, number] = [5.2, zFront - GAL_DEPTH + 0.06]
-  return { zFront, desks, bench, lounge, islands, storage, upperHifi }
+  return { zFront, desks, bench, master, lounge, islands, storage, upperHifi }
 }
 
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
 export type Rect2 = [number, number, number, number]
 function studioObstacles(nd: number): Rect2[] {
-  const { desks, lounge, zFront } = studioLayout(nd)
+  const { desks, lounge, zFront, master } = studioLayout(nd)
   const out: Rect2[] = desks.map((d) => {
     // Tisch (Breite × 0,8 m) plus Stuhlbereich davor (bis 0,95 m)
     const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 0.95], [d.width / 2, 0.95]].map(([x, z]) => [
@@ -527,6 +530,9 @@ function studioObstacles(nd: number): Rect2[] {
     ])
     return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]
   })
+  out.push(...masterDeskRects(master.x, master.z))
+  // Pflanze in der Ecke Rückwand/Glasfront
+  out.push([X1 - 0.85, X1 - 0.35, zFront - 0.75, zFront - 0.25])
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + (0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE + 0.06])
   // Standlautsprecher links und rechts vom Sideboard
@@ -710,7 +716,7 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       <Strip position={[0, ROOM_H - 0.245, zFront - 0.6]} size={[X1 - X0, 0.012, 0.012]} color={RED} intensity={5} />
       {/* Büro auf dem Podest: Doppelarbeitsplatz (gegenüber) und Master-Arbeitsplatz */}
       {layout.desks.map((d, i) => (
-        <Desk key={i} position={d.pos} rotation={d.rot} screens={d.kind === 'master' ? [redWave[0], redWave[1], redWave[2]] : i ? [redWave[2], redWave[0], redWave[1]] : [redWave[1], redWave[2], redWave[0]]} seed={i + 1} width={d.width} dark laptop={false} />
+        <Desk key={i} position={d.pos} rotation={d.rot} screens={i ? [redWave[2], redWave[0], redWave[1]] : [redWave[1], redWave[2], redWave[0]]} seed={i + 1} width={d.width} dark laptop={false} />
       ))}
       {/* Doppelarbeitsplatz: Trennwand, Stiftebecher, Kopfhörer, Hängeleuchte */}
       <DeskDivider position={[layout.bench.x, PODIUM_H + 0.76, layout.bench.z]} length={2.5} />
@@ -721,26 +727,15 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         </group>
       ))}
       <PendantBar position={[layout.bench.x, 2.75, layout.bench.z]} length={2.2} drop={GAL_Y - 0.28 - 2.75} />
-      {/* Master-Arbeitsplatz: Gaming-PC, Bonsai, Kopfhörer, Makro-Tastenfeld, Teppich, Hängeleuchte */}
+      {/* Master-Arbeitsplatz: großer geschwungener U-Eckschreibtisch mit Bildschirmwand und Ausstattung */}
+      <MasterDesk position={[layout.master.x, PODIUM_H, layout.master.z]} wallZ={zFront - layout.master.z} ceilingY={GAL_Y - 0.28 - PODIUM_H} />
       {(() => {
-        const m = layout.desks.find((d) => d.kind === 'master')!
-        const [mx, my, mz] = m.pos
-        const top = my + 0.76
-        // Tisch steht mit der Rückseite zur Wand (rot = π): seine Vorderseite zeigt nach -z
-        return (
-          <group>
-            <Rug position={[mx, my, mz - 1.25]} size={[3.4, 2.0]} />
-            <GamingPc position={[mx - m.width / 2 + 0.3, top, mz + 0.02]} rotation={Math.PI} />
-            <Bonsai position={[mx + m.width / 2 - 0.35, top, mz - 0.05]} />
-            <HeadphoneStand position={[mx - m.width / 2 + 0.75, top, mz - 0.15]} />
-            <MacroPad position={[mx + 0.75, top, mz - 0.2]} rotation={Math.PI} />
-            <PenCup position={[mx + 1.0, top, mz + 0.05]} />
-            <PendantBar position={[mx, 2.7, mz - 0.1]} length={2.6} drop={GAL_Y - 0.28 - 2.7} />
-          </group>
-        )
+        const c = masterChair()
+        return <Chair position={[layout.master.x + c.x, PODIUM_H, layout.master.z + c.z]} rotation={c.rot} />
       })()}
-      {/* Wandboards hinter beiden Arbeitsbereichen */}
-      {[layout.bench.x, layout.desks[2].pos[0]].map((x, i) => (
+      <Plant position={[X1 - 0.6, PODIUM_H, zFront - 0.5]} height={1.7} seed={31} />
+      {/* Wandboards hinter dem Doppelarbeitsplatz */}
+      {[layout.bench.x].map((x, i) => (
         <group key={x}>
           {[2.15, 2.8].map((y) => (
             <group key={y}>
