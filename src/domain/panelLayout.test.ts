@@ -16,3 +16,11 @@ describe('Verschiebbare Leisten', () => {
     expect(sanitizeWidths(null)).toEqual(PANEL_DEFAULTS)
   })
 })
+
+import { NAV_SNAP_W, navDragState } from './panelLayout'
+describe('Navigation einklappen', () => {
+  it('klappt beim schmalen Ziehen auf Symbole zusammen', () => {
+    expect(navDragState(NAV_SNAP_W - 1)).toBe('mini')
+    expect(navDragState(NAV_SNAP_W + 20)).toBe('full')
+  })
+})

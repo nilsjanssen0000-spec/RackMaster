@@ -7,6 +7,16 @@ export type PanelId = 'nav' | 'left' | 'right'
 
 export const PANEL_DEFAULTS: Record<PanelId, number> = { nav: 248, left: 312, right: 312 }
 export const PANEL_LIMITS: Record<PanelId, [number, number]> = { nav: [180, 420], left: [240, 640], right: [220, 640] }
+/** Breite der eingeklappten Navigation (nur Symbole) */
+export const NAV_MINI_W = 64
+/** Zieht man die Navigation schmaler als diese Breite, klappt sie auf Symbole zusammen (und umgekehrt) */
+export const NAV_SNAP_W = 130
+
+/** Navigation beim Ziehen: eingeklappt (nur Symbole) oder normale Breite */
+export function navDragState(requested: number): 'mini' | 'full' {
+  return requested < NAV_SNAP_W ? 'mini' : 'full'
+}
+
 /** Mindestbreite, die für die 3D-Ansicht in der Mitte frei bleiben soll */
 export const CENTER_MIN = 360
 

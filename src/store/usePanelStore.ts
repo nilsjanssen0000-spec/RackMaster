@@ -11,6 +11,12 @@ interface PanelState {
   /** eingeklappte Gruppen der Navigation */
   collapsed: Record<string, boolean>
   toggleGroup: (g: string) => void
+  /** Navigation auf Symbole eingeklappt */
+  navMini: boolean
+  setNavMini: (v: boolean) => void
+  /** Studio: Konfigurations- und Belegungsleiste ausgeblendet */
+  studioPanelsHidden: boolean
+  toggleStudioPanels: () => void
 }
 
 export const usePanelStore = create<PanelState>()(
@@ -21,13 +27,17 @@ export const usePanelStore = create<PanelState>()(
       reset: (id) => set((s) => ({ widths: { ...s.widths, [id]: PANEL_DEFAULTS[id] } })),
       collapsed: {},
       toggleGroup: (g) => set((s) => ({ collapsed: { ...s.collapsed, [g]: !s.collapsed[g] } })),
+      navMini: false,
+      setNavMini: (v) => set({ navMini: v }),
+      studioPanelsHidden: false,
+      toggleStudioPanels: () => set((s) => ({ studioPanelsHidden: !s.studioPanelsHidden })),
     }),
     {
       name: 'rackmaster-ui-panels',
       merge: (p, cur) => {
-        const saved = p as { widths?: unknown; collapsed?: unknown } | undefined
+        const saved = p as { widths?: unknown; collapsed?: unknown; navMini?: unknown; studioPanelsHidden?: unknown } | undefined
         const collapsed = saved?.collapsed && typeof saved.collapsed === 'object' ? (saved.collapsed as Record<string, boolean>) : {}
-        return { ...cur, widths: sanitizeWidths(saved?.widths), collapsed }
+        return { ...cur, widths: sanitizeWidths(saved?.widths), collapsed, navMini: saved?.navMini === true, studioPanelsHidden: saved?.studioPanelsHidden === true }
       },
     },
   ),

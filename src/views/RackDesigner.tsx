@@ -54,6 +54,8 @@ export function RackDesigner() {
   const createRack = useRackStore((s) => s.createRack)
   const [storageOpen, setStorageOpen] = useState(false)
   const panelW = usePanelStore((s) => s.widths)
+  const panelsHidden = usePanelStore((s) => s.studioPanelsHidden)
+  const togglePanels = usePanelStore((s) => s.toggleStudioPanels)
   const storageCount = useRackStore((s) => s.storage.length)
   const [showWalls, setShowWalls] = useState(true)
   const [tab, setTab] = useState<'config' | 'add'>('config')
@@ -85,7 +87,7 @@ export function RackDesigner() {
   const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0))
 
   return (
-    <section className="designer" style={{ '--left-w': `${panelW.left}px`, '--right-w': `${panelW.right}px` } as CSSProperties}>
+    <section className={`designer${panelsHidden ? ' panels-hidden' : ''}`} style={{ '--left-w': `${panelW.left}px`, '--right-w': `${panelW.right}px` } as CSSProperties}>
       <PanelResizer id="left" side="start" label="Konfigurationsleiste" />
       <PanelResizer id="right" side="end" label="Belegungsleiste" />
       {/* Linke Spalte: Konfiguration */}
@@ -222,6 +224,8 @@ export function RackDesigner() {
             <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Schrank</button>
             <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
           </div>
+          <span className="toolbar-sep" aria-hidden="true" />
+          <button type="button" className={`chip${panelsHidden ? ' on' : ''}`} onClick={togglePanels} aria-pressed={panelsHidden} title={panelsHidden ? 'Konfigurations- und Belegungsleiste einblenden' : 'Seitenleisten ausblenden: 3D-Ansicht in voller Breite'}>Leisten aus</button>
           <span className="toolbar-sep" aria-hidden="true" />
           <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen} title={doorsOpen ? 'Schranktüren schließen' : 'Schranktüren öffnen'}>Türen auf</button>
           <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls} title={showWalls ? 'Seitenwände ausblenden' : 'Seitenwände einblenden'}>Wände aus</button>

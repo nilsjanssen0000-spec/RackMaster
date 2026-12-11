@@ -68,7 +68,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* Sidebar */
-.sidebar { background: linear-gradient(180deg, #0f1116, #0b0c10); border-right: 1px solid var(--line); padding: 16px 12px 14px; overflow-y: auto; display: flex; flex-direction: column; }
+.sidebar { container-type: inline-size; background: linear-gradient(180deg, #0f1116, #0b0c10); border-right: 1px solid var(--line); padding: 16px 12px 14px; overflow-y: auto; display: flex; flex-direction: column; }
 .brand { display: flex; gap: 11px; align-items: center; padding: 6px 8px 18px; background: none; border: 0; cursor: pointer; text-align: left; }
 .brand > span:last-child { display: grid; }
 .brand-mark { width: 44px; height: 44px; margin: -5px -4px -5px -6px; flex: none; filter: drop-shadow(0 4px 10px rgba(255,42,58,.35)); }
@@ -657,3 +657,28 @@ textarea { resize: vertical; }
 .panel-resizer:focus-visible { outline: none; }
 body.resizing { cursor: col-resize; user-select: none; }
 body.resizing canvas { pointer-events: none; }
+
+/* Markenzeile: Name passt sich der Navigationsbreite an, kein Abschneiden */
+.brand > span:last-child { min-width: 0; }
+.brand-name { display: block; white-space: nowrap; font-size: min(16.5px, 9cqi); }
+.brand-claim { display: block; }
+
+/* Navigation eingeklappt: nur Symbole */
+.nav-toggle svg { color: #6f7887; }
+.app.nav-mini .sidebar { padding: 14px 8px 12px; overflow-x: hidden; }
+.app.nav-mini .brand { justify-content: center; padding: 4px 0 14px; }
+.app.nav-mini .brand > span:last-child,
+.app.nav-mini .nav-item > span,
+.app.nav-mini .badge-soon,
+.app.nav-mini .nav-group-label,
+.app.nav-mini .sidebar-user > span:last-child { display: none; }
+.app.nav-mini .brand-mark { margin: 0; width: 44px; height: 44px; }
+.app.nav-mini .nav-item { justify-content: center; padding: 10px 0; }
+.app.nav-mini .nav-group + .nav-group { border-top: 1px solid var(--line); padding-top: 8px; }
+.app.nav-mini .nav-groups { gap: 8px; }
+.app.nav-mini .sidebar-user { justify-content: center; padding: 6px; }
+
+/* Studio: Seitenleisten ausgeblendet, 3D-Ansicht in voller Breite */
+.designer.panels-hidden { grid-template-columns: minmax(0, 1fr); }
+.designer.panels-hidden > aside.panel,
+.designer.panels-hidden > .panel-resizer { display: none; }

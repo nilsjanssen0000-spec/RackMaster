@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import type { PanelId } from '../domain/panelLayout'
-import { clampPanel } from '../domain/panelLayout'
+import { clampPanel, navDragState } from '../domain/panelLayout'
 import { usePanelStore } from '../store/usePanelStore'
 
 /**
@@ -14,7 +14,15 @@ export function PanelResizer({ id, side, label }: { id: PanelId; side: 'start' |
   const reset = usePanelStore((s) => s.reset)
   const drag = useRef<{ x: number; w: number } | null>(null)
 
-  const apply = (w: number) => setWidth(id, clampPanel(id, w, usePanelStore.getState().widths, window.innerWidth))
+  const apply = (w: number) => {
+    // Navigation: schmal ziehen klappt sie auf Symbole zusammen, breiter ziehen wieder auf
+    if (id === 'nav') {
+      const mini = navDragState(w) === 'mini'
+      usePanelStore.getState().setNavMini(mini)
+      if (mini) return
+    }
+    setWidth(id, clampPanel(id, w, usePanelStore.getState().widths, window.innerWidth))
+  }
 
   return (
     <div
@@ -29,7 +37,7 @@ export function PanelResizer({ id, side, label }: { id: PanelId; side: 'start' |
         if (e.button !== 0) return
         e.preventDefault()
         e.currentTarget.setPointerCapture(e.pointerId)
-        drag.current = { x: e.clientX, w: width }
+        drag.current = { x: e.clientX, w: id === 'nav' && usePanelStore.getState().navMini ? 64 : width }
         document.body.classList.add('resizing')
       }}
       onPointerMove={(e) => {
@@ -44,7 +52,7 @@ export function PanelResizer({ id, side, label }: { id: PanelId; side: 'start' |
         if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId)
       }}
       onPointerCancel={() => { drag.current = null; document.body.classList.remove('resizing') }}
-      onDoubleClick={() => reset(id)}
+      onDoubleClick={() => { reset(id); if (id === 'nav') usePanelStore.getState().setNavMini(false) }}
       onKeyDown={(e) => {
         const step = e.key === 'ArrowRight' ? 16 : e.key === 'ArrowLeft' ? -16 : 0
         if (!step) return

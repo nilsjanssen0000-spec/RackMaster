@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react'
 import { useEffect, useState } from 'react'
 import { CommandPalette } from './components/CommandPalette'
 import { PanelResizer } from './components/PanelResizer'
+import { NAV_MINI_W } from './domain/panelLayout'
 import { Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import { READONLY_REASON, isReadonly, useRackStore } from './store/useRackStore'
@@ -28,7 +29,8 @@ export default function App() {
   const readonly = useRackStore(isReadonly)
   const toast = useRackStore((s) => s.blockedAt !== null)
   const [palette, setPalette] = useState(false)
-  const navW = usePanelStore((s) => s.widths.nav)
+  const navW = usePanelStore((s) => (s.navMini ? NAV_MINI_W : s.widths.nav))
+  const navMini = usePanelStore((s) => s.navMini)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v) }
@@ -37,7 +39,7 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div className="app" style={{ '--nav-w': `${navW}px` } as CSSProperties}>
+    <div className={`app${navMini ? ' nav-mini' : ''}`} style={{ '--nav-w': `${navW}px` } as CSSProperties}>
       <Sidebar current={view} />
       <PanelResizer id="nav" side="start" label="Navigation" />
       <div className="main-col">
