@@ -16,7 +16,6 @@ export function Topbar({ view, onSearch }: { view: ViewId; onSearch: () => void 
         <span className="crumb-group">{item?.group}</span>
         <span className="crumb-sep" aria-hidden="true">/</span>
         <span className="crumb-page">{item?.label}</span>
-        <span className="crumb-hint">{item?.hint}</span>
       </div>
       <div className="topbar-actions">
         {racks.length > 0 && (

@@ -93,7 +93,7 @@ export function Dashboard() {
                   <div><dt>Monitoring</dt><dd><StatusPill level={rackLevel(r.readings ?? [], power.capacityW, r.power.warnThresholdPct)} /></dd></div>
                 </dl>
                 <footer className="row gap">
-                  <button type="button" className="btn primary" onClick={() => open(r.id)}>Im Designer öffnen</button>
+                  <button type="button" className="btn primary" onClick={() => open(r.id)}>Im Studio öffnen</button>
                   <button type="button" className="icon-btn" title="Duplizieren" aria-label={`${r.name} duplizieren`} onClick={() => duplicateRack(r.id)}><Icon name="copy" /></button>
                   <button
                     type="button"

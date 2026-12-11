@@ -4,13 +4,31 @@ import type { PanelId, PanelWidths } from '../domain/panelLayout'
 import { PANEL_DEFAULTS, sanitizeWidths } from '../domain/panelLayout'
 
 /** Breiten der Leisten; eigene Ablage, gehört nicht zu den Schrankdaten oder zum Backup */
-export const usePanelStore = create<{ widths: PanelWidths; setWidth: (id: PanelId, w: number) => void; reset: (id: PanelId) => void }>()(
+interface PanelState {
+  widths: PanelWidths
+  setWidth: (id: PanelId, w: number) => void
+  reset: (id: PanelId) => void
+  /** eingeklappte Gruppen der Navigation */
+  collapsed: Record<string, boolean>
+  toggleGroup: (g: string) => void
+}
+
+export const usePanelStore = create<PanelState>()(
   persist(
     (set) => ({
       widths: { ...PANEL_DEFAULTS },
       setWidth: (id, w) => set((s) => ({ widths: { ...s.widths, [id]: w } })),
       reset: (id) => set((s) => ({ widths: { ...s.widths, [id]: PANEL_DEFAULTS[id] } })),
+      collapsed: {},
+      toggleGroup: (g) => set((s) => ({ collapsed: { ...s.collapsed, [g]: !s.collapsed[g] } })),
     }),
-    { name: 'rackmaster-ui-panels', merge: (p, cur) => ({ ...cur, widths: sanitizeWidths((p as { widths?: unknown } | undefined)?.widths) }) },
+    {
+      name: 'rackmaster-ui-panels',
+      merge: (p, cur) => {
+        const saved = p as { widths?: unknown; collapsed?: unknown } | undefined
+        const collapsed = saved?.collapsed && typeof saved.collapsed === 'object' ? (saved.collapsed as Record<string, boolean>) : {}
+        return { ...cur, widths: sanitizeWidths(saved?.widths), collapsed }
+      },
+    },
   ),
 )

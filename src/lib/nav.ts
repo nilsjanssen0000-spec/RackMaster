@@ -1,6 +1,6 @@
 import type { ViewId } from './router'
 
-export type NavGroup = 'Planung' | 'Infrastruktur' | 'Betrieb' | 'Ausgabe' | 'System'
+export type NavGroup = 'Planung' | 'Infrastruktur' | 'Betrieb' | 'System'
 
 export const NAV: { id: ViewId; label: string; hint: string; ready: boolean; group: NavGroup }[] = [
   { id: 'dashboard', label: 'Dashboard', hint: 'Übersicht aller Serverschränke', ready: true, group: 'Planung' },
@@ -13,9 +13,10 @@ export const NAV: { id: ViewId; label: string; hint: string; ready: boolean; gro
   { id: 'cables', label: 'Cable Manager', hint: 'Kabelverbindungen planen', ready: true, group: 'Infrastruktur' },
   { id: 'inventory', label: 'Inventory', hint: 'Hardwareinventar', ready: true, group: 'Betrieb' },
   { id: 'monitoring', label: 'Monitoring', hint: 'Messwerte und Alarme', ready: true, group: 'Betrieb' },
-  { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: true, group: 'Ausgabe' },
-  { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: true, group: 'Ausgabe' },
+  { id: 'docs', label: 'Documentation', hint: 'Technische Dokumentation', ready: true, group: 'Betrieb' },
+  { id: 'reports', label: 'Reports', hint: 'Berichte und Exporte', ready: true, group: 'Betrieb' },
   { id: 'settings', label: 'Settings', hint: 'Einstellungen und Benutzer', ready: true, group: 'System' },
 ]
 
-export const NAV_GROUPS: NavGroup[] = ['Planung', 'Infrastruktur', 'Betrieb', 'Ausgabe', 'System']
+/** Gruppen in der Navigation; System (Settings) steht unten über dem Benutzer */
+export const NAV_GROUPS: NavGroup[] = ['Planung', 'Infrastruktur', 'Betrieb']

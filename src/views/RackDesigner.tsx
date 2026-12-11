@@ -1,11 +1,10 @@
 import type { CSSProperties } from 'react'
 import { PanelResizer } from '../components/PanelResizer'
 import { usePanelStore } from '../store/usePanelStore'
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
 import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
-import { RoomControls } from '../components/RoomControls'
 import { SlotEditor } from '../components/SlotEditor'
 import { StorageDialog } from '../components/StorageDialog'
 import { deviceHw } from '../domain/modules'
@@ -40,6 +39,14 @@ export function RackDesigner() {
   const { lookup, all } = useHardwareLookup()
   const room = useRackStore((s) => s.room)
   const setRoom = useRackStore((s) => s.setRoom)
+  const resetRoom = useRackStore((s) => s.resetRoom)
+  // Steuerungshinweis im Raum: beim Betreten kurz zeigen, danach über „?“
+  const [showHint, setShowHint] = useState(true)
+  useEffect(() => {
+    if (!room.enabled) return
+    const t = setTimeout(() => setShowHint(false), 7000)
+    return () => clearTimeout(t)
+  }, [room.enabled])
 
   const [doorsOpen, setDoorsOpen] = useState(false)
   const [moveMode, setMoveMode] = useState(false)
@@ -91,12 +98,8 @@ export function RackDesigner() {
           <HardwarePalette all={all} mountInch={c.mountInch ?? 19} onAdd={(id) => report(addDevice(rack.id, id))} />
         ) : (
         <>
-        <label className="field">
-          <span>Schrank</span>
-          <select value={rack.id} onChange={(e) => setActive(e.target.value)}>
-            {racks.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-          </select>
-        </label>
+        <details className="section" open>
+        <summary>Schrank</summary>
         <label className="field">
           <span>Bezeichnung</span>
           <input value={rack.name} onChange={(e) => renameRack(rack.id, e.target.value)} />
@@ -105,8 +108,10 @@ export function RackDesigner() {
           <span>Standort</span>
           <input value={rack.location} placeholder="z. B. Gebäude A, Raum 0.12" onChange={(e) => renameRack(rack.id, rack.name, e.target.value)} />
         </label>
+        </details>
 
-        <h3>Grundkonfiguration</h3>
+        <details className="section" open>
+        <summary>Maße und Montage</summary>
         <div className="field-grid">
           <label className="field">
             <span>Höhe</span>
@@ -151,8 +156,10 @@ export function RackDesigner() {
           </select>
         </label>
         <p className="hint">Montagebreite: {(c.mountInch ?? 19) === 10 ? '10 Zoll (254 mm)' : '19 Zoll (482,6 mm)'}. Nutzbare Gerätetiefe: {fmtInt(usableDepthMm(c))} mm.</p>
+        </details>
 
-        <h3>Türen und Wände</h3>
+        <details className="section">
+        <summary>Türen und Wände</summary>
         <div className="field-grid">
           <label className="field">
             <span>Fronttür</span>
@@ -171,8 +178,10 @@ export function RackDesigner() {
           <label><input type="checkbox" checked={c.sideWallLeft} onChange={(e) => setCfg('sideWallLeft', e.target.checked)} /> Seitenwand links</label>
           <label><input type="checkbox" checked={c.sideWallRight} onChange={(e) => setCfg('sideWallRight', e.target.checked)} /> Seitenwand rechts</label>
         </div>
+        </details>
 
-        <h3>Schienen und Unterbau</h3>
+        <details className="section">
+        <summary>Schienen, Unterbau und Traglast</summary>
         <div className="field-grid">
           <label className="field">
             <span>Schiene vorn (mm)</span>
@@ -201,6 +210,7 @@ export function RackDesigner() {
             <input type="number" min={10} max={3000} step={10} value={c.maxLoadKg} onChange={(e) => setCfg('maxLoadKg', num(e.target.value, 10, 3000))} />
           </label>
         </div>
+        </details>
         </>
         )}
       </aside>
@@ -212,26 +222,31 @@ export function RackDesigner() {
             <button type="button" className={!room.enabled ? 'active' : ''} aria-pressed={!room.enabled} onClick={() => setRoom({ enabled: false })}>Schrank</button>
             <button type="button" className={room.enabled ? 'active' : ''} aria-pressed={room.enabled} onClick={() => setRoom({ enabled: true })}>Im Raum</button>
           </div>
-          <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
-          <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls}>Seitenwände {showWalls ? 'ausblenden' : 'einblenden'}</button>
+          <span className="toolbar-sep" aria-hidden="true" />
+          <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen} title={doorsOpen ? 'Schranktüren schließen' : 'Schranktüren öffnen'}>Türen auf</button>
+          <button type="button" className={`chip${!showWalls ? ' on' : ''}`} onClick={() => setShowWalls((v) => !v)} aria-pressed={!showWalls} title={showWalls ? 'Seitenwände ausblenden' : 'Seitenwände einblenden'}>Wände aus</button>
           {room.enabled && (
-            <button type="button" className={`chip${moveMode ? ' on' : ''}`} onClick={() => setMoveMode((v) => !v)} aria-pressed={moveMode} title="Schränke mit der Maus im Raum verschieben">
-              {moveMode ? 'Verschieben beenden' : 'Schränke verschieben'}
-            </button>
+            <>
+              <span className="toolbar-sep" aria-hidden="true" />
+              <button type="button" className={`chip${room.serverDoor ? ' on' : ''}`} onClick={() => setRoom({ serverDoor: !room.serverDoor })} aria-pressed={!!room.serverDoor} title="Glastür zum Serverraum (auch per Klick auf die Tür)">Serverraum-Tür</button>
+              <button type="button" className={`chip${moveMode ? ' on' : ''}`} onClick={() => setMoveMode((v) => !v)} aria-pressed={moveMode} title="Schränke mit der Maus im Raum verschieben">Verschieben</button>
+              <button type="button" className={`chip icon-chip${showHint ? ' on' : ''}`} onClick={() => setShowHint((v) => !v)} aria-pressed={showHint} title="Steuerung im Raum anzeigen" aria-label="Steuerung anzeigen">?</button>
+            </>
           )}
         </div>
         {room.enabled && moveMode && (
           <div className="move-bar glass" role="group" aria-label="Schrank im Raum">
-            <span>Schrank ziehen: rastet auf freien Stellplätzen im Serverraum ein oder steht frei im Raum · <b>{rack.name}</b></span>
+            <span>Schrank ziehen: rastet im Serverraum ein oder steht frei im Raum · <b>{rack.name}</b></span>
             <button type="button" className="chip" disabled={rack.placement?.mode !== 'free'} onClick={() => {
               const p = rack.placement
               if (p?.mode === 'free') setRackPlacement(rack.id, { ...p, rotDeg: (p.rotDeg + 90) % 360 })
             }}>Drehen 90°</button>
             <button type="button" className="chip" disabled={!rack.placement} onClick={() => setRackPlacement(rack.id, undefined)}>Automatisch platzieren</button>
             <button type="button" className="chip" onClick={() => setActive(createRack(`Schrank ${racks.length + 1}`, { ...rack.config }))}>+ Neuer Schrank</button>
+            <button type="button" className="chip" onClick={resetRoom} title="Raumeinstellungen zurücksetzen">Raum zurücksetzen</button>
           </div>
         )}
-        {room.enabled && !moveMode && (
+        {room.enabled && !moveMode && showHint && (
           <div className="walk-hint glass" aria-live="polite">
             <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
           </div>
@@ -241,7 +256,6 @@ export function RackDesigner() {
             ? <RoomScene room={room} racks={racks} onActivate={setActive} moveMode={moveMode} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
-        {room.enabled && <RoomControls />}
         {storageOpen && <StorageDialog onClose={() => setStorageOpen(false)} />}
         <div className="viewport-stats" aria-live="polite">
           <span><b>{stats.usedU}</b>/{c.heightU} U belegt</span>
@@ -312,8 +326,8 @@ export function RackDesigner() {
           />
 
         {warnings.length > 0 && (
-          <div className="warnings">
-            <h3>Hinweise ({warnings.length})</h3>
+          <details className="warnings section" open={warnings.some((w) => w.level === 'error')}>
+            <summary>Hinweise ({warnings.length})</summary>
             <ul>
               {warnings.map((w, i) => (
                 <li key={i} className={w.level}>
@@ -321,7 +335,7 @@ export function RackDesigner() {
                 </li>
               ))}
             </ul>
-          </div>
+          </details>
         )}
       </aside>
     </section>
