@@ -21,7 +21,7 @@ import { GAL_DEPTH, GAL_Y, PODIUM_H, PODIUM_STEPS, PODIUM_TREAD, floorAt, galler
 import type { GalleryGeo } from '../../domain/galleryLayout'
 import { Garden } from './GardenScene'
 import { StorageWall, WorkbenchIsland } from './Workshop'
-import { ISLAND, SHELF_RUN } from './workshopSize'
+import { ISLAND, SHELF_RUN, STOOLS } from './workshopSize'
 
 /*
  * Modelliertes Studio (Maße in Metern), angelehnt an Nils' Vorlage: dunkle Holzlamellen, rote
@@ -522,7 +522,7 @@ function studioLayout(nd: number) {
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
   // Werkstatt oben auf der Galerie: Insel rechts, Regalwand links an der Rückwand (Ursprung am Galerieboden)
   // Nils' Wunsch 2026-12-11: erste Insel weiter Richtung Glasfront, zweite Insel vorn an der Lamellenseite
-  const islands: [number, number, number][] = [[6.0, 0, zFront - 2.75], [-5.0, 0, zFront - 5.0]]
+  const islands: [number, number, number][] = [[6.0, 0, zFront - 2.75], [-4.1, 0, zFront - 5.0]]
   const storage: [number, number] = [-5.0, zFront]
   // zweites USM-Sideboard mit Musikanlage oben an der Galeriebrüstung (Rücken zur Brüstung)
   const upperHifi: [number, number] = [5.2, zFront - GAL_DEPTH + 0.06]
@@ -1104,9 +1104,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
       const stool = (dx: number, dz: number): Rect2 => [ix + dx - 0.24, ix + dx + 0.24, iz + dz - 0.24, iz + dz + 0.24]
       return [
         [ix - ISLAND.w / 2 - 0.06, ix + ISLAND.w / 2 + 0.06, iz - ISLAND.d / 2 - 0.08, iz + ISLAND.d / 2 + 0.08] as Rect2,
-        stool(-0.9, ISLAND.d / 2 + 0.55),
-        stool(0.95, ISLAND.d / 2 + 0.6),
-        stool(0.2, -ISLAND.d / 2 - 0.55),
+        ...STOOLS.map(([dx, dz]) => stool(dx, dz)),
       ]
     })
     const [hx, hz] = upperHifi
