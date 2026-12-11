@@ -236,16 +236,18 @@ function useChromeEnv() {
 export const USM_ELEMENT_W = 0.75
 export const USM_ELEMENT_H = 0.35
 export const USM_DEPTH = 0.35
+/** USM-Haller gibt es auch 50 cm tief: Sideboards mit Musikanlage, damit der Receiver ganz daraufpasst */
+export const USM_DEPTH_DEEP = 0.5
 
 /**
  * Sideboard im Stil des USM-Haller-Systems: 3 Elemente breit, 2 hoch (2,25 × 0,74 × 0,35 m).
  * Anklickbar: öffnet das Lager-Inventar.
  */
-export function UsmSideboard({ cols = 3, rows = 2, color = '#30363b', onOpen, itemCount = 0 }: { cols?: number; rows?: number; color?: string; onOpen?: () => void; itemCount?: number }) {
+export function UsmSideboard({ cols = 3, rows = 2, depth = USM_DEPTH, color = '#30363b', onOpen, itemCount = 0 }: { cols?: number; rows?: number; depth?: number; color?: string; onOpen?: () => void; itemCount?: number }) {
   const env = useChromeEnv()
   const [hover, setHover] = useState(false)
   const W = cols * USM_ELEMENT_W
-  const D = USM_DEPTH
+  const D = depth
   const foot = 0.035
   const ballR = 0.0125
   const tubeR = 0.0095
@@ -302,7 +304,7 @@ export function UsmSideboard({ cols = 3, rows = 2, color = '#30363b', onOpen, it
   return (
     <group
       onClick={click}
-      onPointerOver={(e) => { e.stopPropagation(); setHover(true) }}
+      onPointerOver={(e) => { if (!onOpen) return; e.stopPropagation(); setHover(true) }}
       onPointerOut={() => setHover(false)}
     >
       {panels.map((pn, i) => (
@@ -329,7 +331,7 @@ export function UsmSideboard({ cols = 3, rows = 2, color = '#30363b', onOpen, it
         </mesh>
       )))}
       {/* Deko auf der Abdeckung: Tischleuchte und Bücher */}
-      <group position={[-W / 2 + 0.3, top + 0.002, 0.2]}>
+      <group position={[-W / 2 + 0.3, top + 0.002, 0.02 + D * 0.55]}>
         <mesh position={[0, 0.012, 0]} castShadow>
           <cylinderGeometry args={[0.07, 0.08, 0.024, 24]} />
           <meshStandardMaterial color="#8c8580" roughness={0.8} />
@@ -344,7 +346,7 @@ export function UsmSideboard({ cols = 3, rows = 2, color = '#30363b', onOpen, it
         <pointLight position={[0, 0.3, 0.05]} intensity={0.6} distance={1.4} color="#ffd29a" />
       </group>
       {[['#7a1f24', 0.04], ['#1f2a33', 0.032], ['#c9b79c', 0.028]].map(([c, h], i) => (
-        <mesh key={`k${i}`} position={[W / 2 - 0.35, top + 0.004 + (h as number) / 2 + [0, 0.04, 0.072][i], 0.19]} rotation={[0, 0.1 * (i - 1), 0]} castShadow>
+        <mesh key={`k${i}`} position={[W / 2 - 0.35, top + 0.004 + (h as number) / 2 + [0, 0.04, 0.072][i], 0.02 + D * 0.5]} rotation={[0, 0.1 * (i - 1), 0]} castShadow>
           <boxGeometry args={[0.28 - i * 0.02, h as number, 0.2 - i * 0.01]} />
           <meshStandardMaterial color={c as string} roughness={0.85} />
         </mesh>

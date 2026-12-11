@@ -13,7 +13,7 @@ import { ServerRoom } from './ServerRoom'
 import type { RackModelProps } from './RackModel'
 import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
-import { PlantWall, USM_DEPTH, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
+import { PlantWall, USM_DEPTH_DEEP, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
 import { HifiSet } from './HifiSet'
 import { SPEAKER } from './hifiSize'
 import { Gallery } from './Gallery'
@@ -542,7 +542,7 @@ function studioObstacles(nd: number): Rect2[] {
     return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]
   })
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
-  out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
+  out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + (0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE + 0.06])
   // Standlautsprecher links und rechts vom Sideboard
   for (const side of [-1, 1]) {
     const cx = side * (SIDEBOARD_W / 2 + 0.06 + SPEAKER.w / 2)
@@ -679,10 +679,10 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       </group>
       <group position={[0, 0, nd]}>
         <group scale={SIDEBOARD_SCALE}>
-          <UsmSideboard onOpen={onOpenStorage} itemCount={storageCount} />
+          <UsmSideboard depth={USM_DEPTH_DEEP} onOpen={onOpenStorage} itemCount={storageCount} />
         </group>
         {/* Musikanlage: Lautsprecher, Receiver, MacBook */}
-        <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={0.37 * SIDEBOARD_SCALE} />
+        <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={(0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE} />
       </group>
       <Spot position={[0, TRUSS_Y - 0.2, nd + 2.2]} target={[0, 1.6, nd]} angle={0.5} intensity={26} distance={8} color="#fff0dc" />
 
@@ -761,9 +761,9 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         {/* zweite Musikanlage: USM-Sideboard mit Lautsprechern, Receiver und MacBook an der Brüstung */}
         <group position={[layout.upperHifi[0], 0, layout.upperHifi[1]]}>
           <group scale={SIDEBOARD_SCALE}>
-            <UsmSideboard />
+            <UsmSideboard depth={USM_DEPTH_DEEP} />
           </group>
-          <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={0.37 * SIDEBOARD_SCALE} />
+          <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={(0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE} />
         </group>
         <StorageWall position={[layout.storage[0], 0, zFront]} rotation={Math.PI} />
         <Plant position={[-8.2, 0, zFront - 0.5]} height={1.5} seed={31} />
@@ -1114,7 +1114,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
     return [
       ...galleryObstacles(gallery).upper,
       ...islandRects,
-      [hx - span, hx + span, hz - 0.1, hz + Math.max(USM_DEPTH * SIDEBOARD_SCALE, 0.06 + SPEAKER.d) + 0.06],
+      [hx - span, hx + span, hz - 0.1, hz + Math.max((0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE, 0.06 + SPEAKER.d) + 0.06],
       [storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]],
     ] as Rect2[]
   }, [gallery, nd])

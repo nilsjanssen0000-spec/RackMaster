@@ -269,37 +269,63 @@ function useMusicScreen() {
 }
 
 /** MacBook, aufgeklappt (Bildschirm etwa 110° geöffnet), zeigt die Musik-App */
+/** Tastatur: dunkle Tasten auf Alu, 6 Reihen */
+function useKeyboardTexture() {
+  const tex = useMemo(() => canvasTexture(512, 176, (g) => {
+    g.fillStyle = '#1b1c1f'
+    g.fillRect(0, 0, 512, 176)
+    g.fillStyle = '#0b0b0d'
+    const rows = [14, 14, 14, 13, 12, 10]
+    rows.forEach((n, r) => {
+      const y = 6 + r * 28
+      const kh = r === 0 ? 14 : 24
+      const kw = (500 - (n - 1) * 4) / n
+      for (let i = 0; i < n; i++) {
+        // Leertaste in der untersten Reihe breiter
+        if (r === 5 && i === 4) { g.fillRect(6 + i * (kw + 4), y, kw * 3 + 8, kh); i += 2; continue }
+        g.fillRect(6 + i * (kw + 4), y, kw, kh)
+      }
+    })
+  }), [])
+  useEffect(() => () => tex.dispose(), [tex])
+  return tex
+}
+
+/** MacBook (14", Alu silber), aufgeklappt; Ursprung = Mitte der Unterseite, Scharnier hinten (-z) */
 function MacBook({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
   const { w, d, t } = MACBOOK
   const screen = useMusicScreen()
+  const keys = useKeyboardTexture()
   const lidT = 0.006
+  const ALU = '#b9bcc1'
   return (
     <group position={position} rotation={[0, rotation, 0]}>
-      <mesh position={[0, t / 2, 0]} castShadow>
+      {/* Unterteil */}
+      <mesh position={[0, t / 2, 0]} castShadow receiveShadow>
         <boxGeometry args={[w, t, d]} />
-        <meshStandardMaterial color="#2c2d30" metalness={0.8} roughness={0.35} />
+        <meshStandardMaterial color={ALU} metalness={0.75} roughness={0.32} />
       </mesh>
       {/* Tastatur und Trackpad */}
-      <mesh position={[0, t + 0.0005, -0.03]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[w - 0.04, 0.1]} />
-        <meshStandardMaterial color="#0d0d0f" roughness={0.6} />
+      <mesh position={[0, t + 0.0006, -d / 2 + 0.018 + 0.045]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[w - 0.05, 0.09]} />
+        <meshStandardMaterial map={keys} roughness={0.7} />
       </mesh>
-      <mesh position={[0, t + 0.0005, 0.07]} rotation={[-Math.PI / 2, 0, 0]}>
-        <planeGeometry args={[0.12, 0.075]} />
-        <meshStandardMaterial color="#38393d" metalness={0.6} roughness={0.3} />
+      <mesh position={[0, t + 0.0006, d / 2 - 0.05]} rotation={[-Math.PI / 2, 0, 0]}>
+        <planeGeometry args={[0.13, 0.08]} />
+        <meshStandardMaterial color="#a9acb1" metalness={0.6} roughness={0.22} />
       </mesh>
-      {/* Deckel: Scharnier an der Hinterkante, geöffnet */}
-      <group position={[0, t, -d / 2]} rotation={[-0.33, 0, 0]}>
+      {/* Deckel: Scharnier an der Hinterkante, ca. 105° geöffnet */}
+      <group position={[0, t, -d / 2]} rotation={[-0.26, 0, 0]}>
         <mesh position={[0, d / 2, -lidT / 2]} castShadow>
           <boxGeometry args={[w, d, lidT]} />
-          <meshStandardMaterial color="#2c2d30" metalness={0.8} roughness={0.35} />
+          <meshStandardMaterial color={ALU} metalness={0.75} roughness={0.32} />
         </mesh>
         <mesh position={[0, d / 2, 0.0005]}>
-          <planeGeometry args={[w - 0.012, d - 0.012]} />
+          <planeGeometry args={[w - 0.006, d - 0.006]} />
           <meshStandardMaterial color="#050506" roughness={0.2} />
         </mesh>
-        <mesh position={[0, d / 2 - 0.002, 0.001]}>
-          <planeGeometry args={[w - 0.022, d - 0.03]} />
+        <mesh position={[0, d / 2 + 0.002, 0.001]}>
+          <planeGeometry args={[w - 0.016, d - 0.026]} />
           <meshBasicMaterial map={screen} toneMapped={false} />
         </mesh>
       </group>
@@ -309,16 +335,17 @@ function MacBook({ position, rotation = 0 }: { position: [number, number, number
 
 /**
  * Anlage relativ zum Sideboard: Ursprung = Mitte der Sideboard-Vorderkante am Boden (Wand bei z = 0).
- * sideW = Breite des Sideboards, top = Höhe der Abdeckung, depth = Tiefe des Sideboards.
+ * sideW = Breite des Sideboards, top = Höhe der Abdeckung, depth = Lage der Sideboard-Vorderkante (z).
  */
 export function HifiSet({ sideW, top, depth }: { sideW: number; top: number; depth: number }) {
   const sx = sideW / 2 + 0.06 + SPEAKER.w / 2
-  const rz = Math.max(RECEIVER.d / 2 + 0.03, depth - RECEIVER.d / 2 + 0.02)
+  // Receiver 3 cm hinter der Sideboard-Vorderkante, ganz auf der Abdeckung
+  const rz = Math.max(RECEIVER.d / 2 + 0.03, depth - RECEIVER.d / 2 - 0.03)
   return (
     <group>
       {[-1, 1].map((s) => <Speaker key={s} position={[s * sx, 0, SPEAKER.d / 2 + 0.06]} />)}
       <Receiver position={[0, top, rz]} />
-      <MacBook position={[0, top + RECEIVER.h, rz + 0.04]} />
+      <MacBook position={[0, top + RECEIVER.h, rz + 0.06]} />
     </group>
   )
 }
