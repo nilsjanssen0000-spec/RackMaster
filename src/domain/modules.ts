@@ -1,5 +1,6 @@
 import type { HardwareLookup } from './rackLogic'
 import type { HardwareModel, PiFamily, PlacedDevice, SlotEntry } from './types'
+import { chassisFace, chassisParts, isChassis } from './drives'
 
 /*
  * Einschübe mit Steckplätzen (z. B. Raspberry-Pi-Rackmounts): Module und ihr Zubehör werden in
@@ -62,6 +63,7 @@ const heat = (hw: HardwareModel) => hw.heatBtuH ?? hw.powerW * 3.412
  */
 export function deviceHw(d: PlacedDevice, lookup: HardwareLookup): HardwareModel | undefined {
   const hw = lookup(d.hardwareId)
+  if (hw && isChassis(hw)) return withParts(hw, chassisParts(d, hw, lookup), chassisFace(d, hw))
   if (!hw?.bay) return hw
   const slots = slotsOf(d, hw)
   const parts: HardwareModel[] = []
@@ -75,6 +77,11 @@ export function deviceHw(d: PlacedDevice, lookup: HardwareLookup): HardwareModel
     }
   }
   const face = { ...hw.face, kit: { slots: hw.bay.slots, color: hw.face?.kit?.color ?? '#2f8f4e', filled: slots.map((s) => !!s) } }
+  return withParts(hw, parts, face)
+}
+
+/** Grundgerät plus eingebaute Teile: Leistung, Gewicht, Wärme und Preis addiert */
+function withParts(hw: HardwareModel, parts: HardwareModel[], face: HardwareModel['face']): HardwareModel {
   if (!parts.length) return { ...hw, face }
   const sum = (f: (h: HardwareModel) => number) => parts.reduce((a, p) => a + f(p), 0)
   const extraHeat = sum(heat)

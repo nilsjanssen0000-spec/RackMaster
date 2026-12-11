@@ -1,6 +1,7 @@
 import type { HardwareModel } from '../domain/types'
 import { VENDOR_CATALOG } from './vendorCatalog'
 import { PI_CATALOG } from './piCatalog'
+import { DRIVE_CATALOG, PART_CATALOG } from './driveCatalog'
 
 /**
  * Beispielkatalog. Die technischen Werte sind gerundete Planungs-Richtwerte
@@ -135,4 +136,7 @@ export const HARDWARE_CATALOG: HardwareModel[] = [
   // Herstellerkatalog (GeeekPi/DeskPi, Tecmojo, INFITRONIC, rackmount.it, Schroff, the t.amp …)
   ...VENDOR_CATALOG,
   ...PI_CATALOG,
+  // Laufwerke und Einbaukomponenten für Server- und Speichergehäuse
+  ...DRIVE_CATALOG,
+  ...PART_CATALOG,
 ]

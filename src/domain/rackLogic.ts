@@ -1,4 +1,5 @@
 import { deviceHw } from './modules'
+import { validateChassis } from './drives'
 import type { HardwareModel, PlacedDevice, Rack, RackConfig } from './types'
 import { U_MM, W_TO_BTU } from './types'
 
@@ -230,6 +231,9 @@ export function validateRack(rack: Rack, lookup: HardwareLookup): RackWarning[] 
     } else if (hw.widthMm > c.widthMm - (rackInch(c) === 10 ? 20 : 100)) {
       out.push({ level: 'warn', message: `${name} ist mit ${hw.widthMm} mm zu breit für den Schrank.`, deviceId: d.id })
     }
+    // Gehäuse: Laufwerke und Komponenten
+    const base = lookup(d.hardwareId)
+    if (base) for (const w of validateChassis(d, base, lookup)) out.push({ ...w, deviceId: d.id })
   }
 
   const stats = computeStats(rack, lookup)

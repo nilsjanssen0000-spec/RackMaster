@@ -682,3 +682,35 @@ body.resizing canvas { pointer-events: none; }
 .designer.panels-hidden { grid-template-columns: minmax(0, 1fr); }
 .designer.panels-hidden > aside.panel,
 .designer.panels-hidden > .panel-resizer { display: none; }
+
+/* Gehäuse bestücken: Laufwerksschächte, Komponenten */
+.chassis-editor { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+.chassis-editor h4 { margin: 0 0 8px; font-size: 13px; }
+.chassis-editor details.section > summary { text-transform: none; letter-spacing: 0; font-size: 12px; }
+.chassis-editor .row { gap: 8px; margin: 6px 0; }
+.chassis-editor select { min-width: 0; flex: 1; height: auto; min-height: 30px; padding-top: 4px; padding-bottom: 4px; font-size: 12px; }
+.chassis-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.chassis-sum > div { background: var(--card-2); border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 8px; display: grid; gap: 2px; }
+.chassis-sum b { font-size: 14px; }
+.chassis-bar { height: 6px; border-radius: 3px; background: rgba(255,255,255,.08); margin: 8px 0 2px; overflow: hidden; }
+.chassis-bar i { display: block; height: 100%; background: #5b7cfa; border-radius: 3px; }
+.chassis-bar i.hot { background: #ff4d5e; }
+.bay-group { margin: 6px 0 10px; }
+.bay-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin: 4px 0; }
+.bay-grid.f25 { grid-template-columns: repeat(8, 1fr); }
+.bay-grid.fm2 { grid-template-columns: repeat(4, 1fr); }
+.bay { height: 26px; border-radius: 5px; border: 1px solid var(--line); background: #0d0e11; color: var(--muted); font-size: 10.5px; cursor: pointer; padding: 0; font-variant-numeric: tabular-nums; }
+.bay-grid.f25 .bay { height: 38px; font-size: 9.5px; }
+.bay.on { color: #fff; background: #23262d; border-color: #3a3e47; }
+.bay.on.hdd { box-shadow: inset 3px 0 0 #5b7cfa; }
+.bay.on.ssd { box-shadow: inset 3px 0 0 #ff2a3a; }
+.bay.sel { outline: 2px solid var(--accent, #5b7cfa); outline-offset: 1px; }
+.bay:hover { border-color: var(--line-strong); }
+.part-list { list-style: none; margin: 4px 0 8px; padding: 0; display: grid; gap: 4px; }
+.part-list li { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 4px 6px; background: var(--card-2); font-size: 12px; }
+.part-list .part-name { flex: 1; min-width: 0; display: grid; line-height: 1.3; }
+.part-list input { width: 52px; height: 28px; font-size: 12px; }
+.chassis-warn { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12px; }
+.chassis-warn li { padding: 6px 8px; border-radius: var(--radius-sm); background: rgba(255,179,64,.1); color: #ffcf80; }
+.chassis-warn li.error { background: rgba(255,77,94,.12); color: #ff8a95; }
+.chassis-editor input { min-width: 0; width: 100%; box-sizing: border-box; }

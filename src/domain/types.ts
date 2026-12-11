@@ -119,6 +119,36 @@ export type PiFamily = 'pi3' | 'pi3p' | 'pi4' | 'pi5' | 'zero' | 'zero2'
 /** Bauform: Model-B-Format (85 × 56 mm) oder Zero-Format (65 × 30 mm) */
 export type ModuleForm = 'pi-b' | 'pi-zero'
 
+/** Bauform eines Laufwerks bzw. Laufwerksschachts */
+export type DriveForm = '3.5' | '2.5' | 'm2'
+
+/** Laufwerk (HDD/SSD): wird in einen Schacht eines Server- oder Speichergehäuses gesteckt */
+export interface DriveSpec {
+  form: DriveForm
+  /** Kapazität in TB (dezimal, wie vom Hersteller angegeben) */
+  capacityTB: number
+  kind: 'HDD' | 'SSD'
+  iface: 'SATA' | 'SAS' | 'NVMe'
+}
+
+/** Einbaukomponente eines Servergehäuses */
+export type PartKind = 'cpu' | 'ram' | 'gpu' | 'nic' | 'hba'
+
+/** Bestückbare Plätze eines Gehäuses (Laufwerksschächte, Sockel, Speicherplätze, Steckkarten) */
+export interface ChassisSpec {
+  bays35: number
+  bays25: number
+  m2: number
+  cpu: number
+  dimm: number
+  pcie: number
+}
+
+export type RaidLevel = 'none' | 'raid0' | 'raid1' | 'raid5' | 'raid6' | 'raid10'
+
+/** eingebaute Komponente mit Anzahl */
+export interface PartEntry { hardwareId: string; qty: number }
+
 export interface HardwareModel {
   id: string
   manufacturer: string
@@ -163,6 +193,12 @@ export interface HardwareModel {
   addonFor?: PiFamily[]
   /** Einschub mit Steckplätzen für Module (Pi-Rackmount); families leer = alle der Bauform */
   bay?: { slots: number; form: ModuleForm; families?: PiFamily[] }
+  /** Laufwerk: Bauform, Kapazität, Art, Schnittstelle */
+  drive?: DriveSpec
+  /** Einbaukomponente (CPU, RAM, GPU, Netzwerkkarte, HBA); sizeGB bei RAM */
+  part?: { kind: PartKind; sizeGB?: number }
+  /** Gehäuse: Schächte und Plätze (fehlt der Wert, wird er aus Typ und Höhe abgeleitet) */
+  chassis?: Partial<ChassisSpec>
 }
 
 /** Belegung eines Steckplatzes in einem Einschub */
@@ -182,6 +218,8 @@ export interface FaceSpec {
   bayFormat?: 'sff' | 'lff'
   /** SFP-/QSFP-Ports (rechts neben den RJ45-Ports) */
   sfp?: number
+  /** belegte Schächte (sonst alle als bestückt gezeichnet) */
+  bayFilled?: boolean[]
   /** Display vorn (USV, PDU, Firewall) */
   display?: boolean
   /** Einbausatz: Anzahl sichtbarer Gerätefenster und Farbe der eingebauten Geräte */
@@ -280,6 +318,16 @@ export interface PlacedDevice {
   extended?: boolean
   /** Bei Einschüben mit Steckplätzen: eingesteckte Module (Index = Steckplatz) */
   slots?: (SlotEntry | null)[]
+  /** Gehäuse bearbeitet: abweichende Schächte/Plätze für dieses Gerät */
+  chassis?: Partial<ChassisSpec>
+  /** Laufwerke je Schachtart (Index = Schacht) */
+  drives?: Partial<Record<DriveForm, (string | null)[]>>
+  /** eingebaute Komponenten */
+  parts?: PartEntry[]
+  /** RAID-Level der Laufwerke in den 3,5"- und 2,5"-Schächten */
+  raid?: RaidLevel
+  /** belegter Speicher in TB (eingetragen) */
+  usedTB?: number
 }
 
 /** Platz eines Schranks im Studio */

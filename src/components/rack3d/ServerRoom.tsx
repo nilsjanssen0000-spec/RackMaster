@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import type { ServerRoom as ServerRoomGeo } from '../../domain/roomLayout'
 import { DOOR_W, SERVER_H, WALL_GAP } from '../../domain/roomLayout'
 import type { ServerRoomStatus } from '../../domain/serverRoom'
+import type { DeviceStorage } from '../../domain/drives'
 
 /*
  * Serverraum hinter der rechten Nische, dunkelgrau mit roten Akzenten: Glasfront mit Glastür (Klick öffnet/schließt), kurzes Wandstück
@@ -67,7 +68,7 @@ function useTileTexture(perforated: boolean, repeat: [number, number]) {
 }
 
 /** Inhalt des Statusmonitors (neu gezeichnet, wenn sich eine Kennzahl ändert) */
-function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: string): HTMLCanvasElement {
+function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: string, cap?: DeviceStorage): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = 1600
   canvas.height = 600
@@ -101,12 +102,23 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: s
   g.textAlign = 'right'
   g.font = '700 92px system-ui, -apple-system, sans-serif'
   g.fillStyle = '#f2f5fa'
-  g.fillText(now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), W - 70, 196)
+  const clock = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+  g.fillText(clock, W - 70, 196)
+  const clockW = g.measureText(clock).width
   g.font = '500 30px system-ui, -apple-system, sans-serif'
   g.fillStyle = '#8fa3bf'
-  g.fillText(now.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), W - 300, 190)
+  g.fillText(now.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), W - 70 - clockW - 24, 190)
   g.textAlign = 'left'
-  const tiles: [string, string, number | null][] = [
+  const fmtTB = (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(2).replace('.', ',')} PB` : `${(Math.round(v * 10) / 10).toLocaleString('de-DE')} TB`)
+  const tiles: [string, string, number | null][] = cap ? [
+    // Speicherraum: Kapazität und Auslastung der Laufwerke
+    ['Nutzbar', fmtTB(cap.usableTB), cap.utilization],
+    ['Belegt', fmtTB(cap.usedTB), null],
+    ['Auslastung', cap.utilization === null ? '–' : `${Math.round(cap.utilization * 100)} %`, cap.utilization],
+    ['Roh', fmtTB(cap.rawTB), null],
+    ['HDD / SSD', `${cap.hdd} / ${cap.ssd}`, null],
+    ['Schächte', `${cap.usedBays} / ${cap.bays}`, cap.bays ? cap.usedBays / cap.bays : null],
+  ] : [
     ['Schränke', `${st.racks} / ${st.slots}`, st.slots ? st.racks / st.slots : null],
     ['Höheneinheiten', `${st.usedU} / ${st.totalU} HE`, st.totalU ? st.usedU / st.totalU : null],
     ['Leistung', `${(st.powerW / 1000).toFixed(1).replace('.', ',')} kW`, st.capacityW ? st.powerW / st.capacityW : null],
@@ -124,10 +136,10 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: s
     g.fill()
     g.font = '500 28px system-ui, -apple-system, sans-serif'
     g.fillStyle = '#8fa3bf'
-    g.fillText(k, x + 24, y + 54)
+    g.fillText(k, x + 24, y + 54, tw - 48)
     g.font = '700 40px system-ui, -apple-system, sans-serif'
     g.fillStyle = '#f2f5fa'
-    g.fillText(v, x + 24, y + 130)
+    g.fillText(v, x + 24, y + 130, tw - 48)
     if (frac !== null) {
       g.fillStyle = 'rgba(255,255,255,0.1)'
       g.fillRect(x + 24, y + 180, tw - 48, 10)
@@ -137,6 +149,9 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: s
   })
   return canvas
 }
+
+const st0 = (key: string) => (JSON.parse(key) as { st: ServerRoomStatus }).st
+const cap0 = (key: string) => (JSON.parse(key) as { cap?: DeviceStorage }).cap
 
 /** aktuelle Zeit, minutengenau (für die Uhr auf dem Statusmonitor) */
 function useMinute() {
@@ -148,11 +163,11 @@ function useMinute() {
   return now
 }
 
-function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean, title: string) {
-  const key = JSON.stringify(st)
+function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean, title: string, cap?: DeviceStorage) {
+  const key = JSON.stringify({ st, cap })
   const minute = useMinute()
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(drawStatus(JSON.parse(key) as ServerRoomStatus, doorOpen, new Date(minute * 60000), title))
+    const t = new THREE.CanvasTexture(drawStatus(st0(key), doorOpen, new Date(minute * 60000), title, cap0(key)))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     // die Innenseite des Zylinders wird von hinten gesehen: Bild horizontal spiegeln
@@ -169,8 +184,8 @@ function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean, title: string
 const TURN = 0.4
 
 /** Curved-Monitor (1800R) mit Wandarm. Ursprung = Wandpunkt, Bildschirm zeigt nach +z */
-function CurvedMonitor({ position, st, doorOpen, title }: { position: [number, number, number]; st: ServerRoomStatus; doorOpen: boolean; title: string }) {
-  const tex = useStatusTexture(st, doorOpen, title)
+function CurvedMonitor({ position, st, doorOpen, title, cap }: { position: [number, number, number]; st: ServerRoomStatus; doorOpen: boolean; title: string; cap?: DeviceStorage }) {
+  const tex = useStatusTexture(st, doorOpen, title, cap)
   const R = 1.8
   const w = 1.2
   const h = 0.45
@@ -241,7 +256,9 @@ function GlassDoor({ x0, h, open, onToggle }: { x0: number; h: number; open: boo
   )
 }
 
-export function ServerRoom({ room, nh, wallColor, doorOpen, onToggleDoor, status, rows = 2, height = SERVER_H, title = 'SERVERRAUM' }: {
+export function ServerRoom({ room, nh, wallColor, doorOpen, onToggleDoor, status, rows = 2, height = SERVER_H, title = 'SERVERRAUM', capacity }: {
+  /** Speicherraum: Kapazität und Auslastung auf dem Statusmonitor */
+  capacity?: DeviceStorage
   /** Grundriss im lokalen Rahmen (Front bei z = 0, Raum bei z < 0) */
   room: ServerRoomGeo
   /** 2 Reihen (Serverraum) oder 1 Reihe an der linken Wand (Speicherraum) */
@@ -333,7 +350,7 @@ export function ServerRoom({ room, nh, wallColor, doorOpen, onToggleDoor, status
       <B p={[(sr.wall.x1 + sr.front.x1) / 2, nh - 0.025, -0.02]} s={[sr.front.x1 - sr.wall.x1, 0.05, 0.06]} c={FRAME} m={0.7} r={0.3} />
       <B p={[(sr.wall.x1 + sr.front.x1) / 2, 0.015, -0.02]} s={[sr.front.x1 - sr.wall.x1, 0.03, 0.06]} c={FRAME} m={0.7} r={0.3} />
       <GlassDoor x0={sr.door.x0} h={nh - 0.05} open={doorOpen} onToggle={onToggleDoor} />
-      <CurvedMonitor position={[(sr.wall.x0 + sr.wall.x1) / 2, 1.6, 0.04]} st={status} doorOpen={doorOpen} title={title} />
+      <CurvedMonitor position={[(sr.wall.x0 + sr.wall.x1) / 2, 1.6, 0.04]} st={status} doorOpen={doorOpen} title={title} cap={capacity} />
     </group>
   )
 }

@@ -6,6 +6,8 @@ import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
 import { SlotEditor } from '../components/SlotEditor'
+import { ChassisEditor } from '../components/ChassisEditor'
+import { isChassis } from '../domain/drives'
 import { StorageDialog } from '../components/StorageDialog'
 import { deviceHw } from '../domain/modules'
 import { nextStorageIndex } from '../domain/roomLayout'
@@ -32,6 +34,7 @@ export function RackDesigner() {
   const setLabel = useRackStore((s) => s.setDeviceLabel)
   const setExtended = useRackStore((s) => s.setDeviceExtended)
   const setSlot = useRackStore((s) => s.setDeviceSlot)
+  const updateChassis = useRackStore((s) => s.updateChassis)
   const toggleExtend = (id: string) => {
     const d = rack?.devices.find((x) => x.id === id)
     if (rack && d) setExtended(rack.id, id, !d.extended)
@@ -314,6 +317,9 @@ export function RackDesigner() {
             )}
             {selectedBase?.bay && (
               <SlotEditor device={selected} bay={selectedBase} all={all} lookup={lookup} onChange={(i, e) => setSlot(rack.id, selected.id, i, e)} />
+            )}
+            {selectedBase && isChassis(selectedBase) && (
+              <ChassisEditor device={selected} hw={selectedBase} all={all} lookup={lookup} onChange={(p) => updateChassis(rack.id, selected.id, p)} />
             )}
             {selectedHw?.estimated && <p className="hint">Technische Werte geschätzt (Planungs-Richtwerte).</p>}
           </div>

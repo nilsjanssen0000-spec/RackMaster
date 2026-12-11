@@ -5,7 +5,7 @@ import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
 import { canPlace, findFreeSlot, makeLookup, mountFits, occupiesUnits } from '../domain/rackLogic'
-import type { RoomPlacement, SlotEntry } from '../domain/types'
+import type { DriveForm, RoomPlacement, SlotEntry } from '../domain/types'
 import type { Cable, ChangeEntry, CircuitInfo, CoolingConfig, HardwareModel, InventoryInfo, NetworkInfo, PlacedDevice, PowerConfig, Rack, RackConfig, RackDocs, Reading } from '../domain/types'
 import { pruneCables, validateCable } from '../domain/cabling'
 import { DEFAULT_COOLING } from '../domain/cooling'
@@ -15,6 +15,7 @@ import { autoDistribute } from '../domain/powerDistribution'
 import type { StorageItem } from '../domain/storage'
 import { validateStorageItem } from '../domain/storage'
 import { slotsOf, validateSlot } from '../domain/modules'
+import { driveFits, isChassis, normalizeParts } from '../domain/drives'
 
 export type Result = { ok: true; id?: string } | { ok: false; reason: string }
 
@@ -96,6 +97,8 @@ interface RackState {
   setRackPlacement: (rackId: string, placement: RoomPlacement | undefined) => void
   /** Steckplatz eines Einschubs belegen (Modul mit Zubehör) oder leeren (null) */
   setDeviceSlot: (rackId: string, deviceId: string, index: number, entry: SlotEntry | null) => Result
+  /** Gehäuse bearbeiten: Schächte/Plätze, Laufwerke, Komponenten, RAID, belegter Speicher */
+  updateChassis: (rackId: string, deviceId: string, patch: Partial<Pick<PlacedDevice, 'chassis' | 'drives' | 'parts' | 'raid' | 'usedTB'>>) => Result
   updateInventory: (rackId: string, deviceId: string, patch: Partial<InventoryInfo>) => void
   setNetwork: (rackId: string, deviceId: string, network: NetworkInfo) => void
   saveCable: (rackId: string, cable: Cable) => Result
@@ -424,7 +427,9 @@ export const useRackStore = create<RackState>()(
           const hw = lookup(hardwareId)
           if (!rack || !hw) return { ok: false, reason: 'Schrank oder Komponente nicht gefunden.' }
           if (hw.mountType === 'module') {
-            return { ok: false, reason: hw.module
+            return { ok: false, reason: hw.drive || hw.part
+              ? `${hw.model} wird in ein Gehäuse eingebaut: Server oder Speichergerät im Schrank wählen, dann unter „Gehäuse bestücken“ einsetzen.`
+              : hw.module
               ? `${hw.model} ist ein Steckmodul: Erst einen passenden Pi-Einschub einbauen, dann den Pi dort in einen Steckplatz stecken.`
               : `${hw.model} ist Zubehör: Es wird im Steckplatz eines Einschubs an einem Pi ausgewählt.` }
           }
@@ -472,6 +477,34 @@ export const useRackStore = create<RackState>()(
 
         setRackPlacement: (rackId, placement) => updateRack(rackId, (r) => ({ ...r, placement })),
 
+        updateChassis: (rackId, deviceId, patch) => {
+          const s = get()
+          const lookup = lookupFor(s)
+          const rack = s.racks.find((r) => r.id === rackId)
+          const d = rack?.devices.find((x) => x.id === deviceId)
+          const hw = d && lookup(d.hardwareId)
+          if (!rack || !d || !hw) return { ok: false, reason: 'Gerät nicht gefunden.' }
+          if (!isChassis(hw)) return { ok: false, reason: `${hw.model} ist kein Server- oder Speichergehäuse.` }
+          if (patch.drives) {
+            for (const [form, ids] of Object.entries(patch.drives) as [DriveForm, (string | null)[]][]) {
+              for (const id of ids ?? []) {
+                if (!id) continue
+                const dr = lookup(id)
+                const err = dr ? driveFits(form, dr) : 'Unbekanntes Laufwerk.'
+                if (err) return { ok: false, reason: err }
+              }
+            }
+          }
+          if (patch.parts) {
+            for (const p of patch.parts) if (!lookup(p.hardwareId)?.part) return { ok: false, reason: 'Unbekannte Komponente.' }
+          }
+          if (patch.usedTB !== undefined && (!Number.isFinite(patch.usedTB) || patch.usedTB < 0)) return { ok: false, reason: 'Belegter Speicher muss eine Zahl ab 0 sein.' }
+          const next: PlacedDevice = { ...d, ...patch }
+          if (patch.parts) next.parts = normalizeParts(patch.parts)
+          if (patch.chassis && !Object.keys(patch.chassis).length) next.chassis = undefined
+          updateRack(rackId, (r) => ({ ...r, devices: r.devices.map((x) => (x.id === deviceId ? next : x)) }))
+          return { ok: true }
+        },
         setDeviceSlot: (rackId, deviceId, index, entry) => {
           const s = get()
           const lookup = lookupFor(s)

@@ -8,6 +8,7 @@ import type { Rack, RoomPlacement } from '../../domain/types'
 import { STORAGE_NICHE, STORAGE_OPEN, dropPlacement, footprint, resolvePlacements, roomGeometry, storageRectToWorld } from '../../domain/roomLayout'
 import type { RoomGeometry, StorageRoom } from '../../domain/roomLayout'
 import { serverRoomStatus } from '../../domain/serverRoom'
+import { deviceStorage, sumStorage } from '../../domain/drives'
 import { useRackStore } from '../../store/useRackStore'
 import { ServerRoom } from './ServerRoom'
 import type { RackModelProps } from './RackModel'
@@ -1119,7 +1120,9 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
   const toggleStore = () => setRoom({ storageDoor: !storeOpen })
   const lookup = props.lookup
   const status = serverRoomStatus(racks.filter((r) => { const sl = places.get(r.id)?.slot; return sl && sl.niche !== 2 }), lookup)
-  const storeStatus = serverRoomStatus(racks.filter((r) => places.get(r.id)?.slot?.niche === 2), lookup, st.slots.length)
+  const storeRacks = racks.filter((r) => places.get(r.id)?.slot?.niche === 2)
+  const storeStatus = serverRoomStatus(storeRacks, lookup, st.slots.length)
+  const storeCap = sumStorage(storeRacks.flatMap((r) => r.devices.map((d) => deviceStorage(d, lookup))))
   const gallery = useMemo(() => galleryGeometry(X0, X1, nd + ROOM_LEN), [nd])
   const active = places.get(props.rack.id) ?? { x: geo.nicheX[1], z: 0.5, rotDeg: 0 }
   const rackX = active.x
@@ -1254,7 +1257,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
       <ServerRoom room={geo.server} nh={nh} wallColor={WALL} doorOpen={doorOpen} onToggleDoor={toggleDoor} status={status} />
       {/* Speicherraum auf der Galerie: wie der Serverraum, um 180° gedreht hinter der Rückwand, eine Reihe */}
       <group position={[st.origin.x, st.origin.y, st.origin.z]} rotation={[0, Math.PI, 0]}>
-        <ServerRoom room={st.room} rows={1} height={st.height} nh={STORAGE_NH} wallColor={WALL} doorOpen={storeOpen} onToggleDoor={toggleStore} status={storeStatus} title="SPEICHERRAUM" />
+        <ServerRoom room={st.room} rows={1} height={st.height} nh={STORAGE_NH} wallColor={WALL} doorOpen={storeOpen} onToggleDoor={toggleStore} status={storeStatus} title="SPEICHERRAUM" capacity={storeCap} />
       </group>
       {racks.map((r) => {
         const p = places.get(r.id)

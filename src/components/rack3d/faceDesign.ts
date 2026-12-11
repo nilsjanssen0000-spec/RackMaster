@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { HardwareModel } from '../../domain/types'
+import { frontBays } from '../../domain/drives'
 
 /**
  * Prozedural gezeichnete Frontblenden. Maßstab: 1024 px = 482,6 mm (19"-Front inkl. Rackwinkel),
@@ -46,19 +47,7 @@ export function sfpCount(hw: HardwareModel): number {
 
 /** Laufwerksschächte: aus face, sonst aus Typ und Höhe abgeleitet */
 export function baysFor(hw: HardwareModel): { count: number; format: 'sff' | 'lff' } {
-  const hU = Math.max(1, hw.heightU)
-  if (hw.face?.bays !== undefined) return { count: hw.face.bays, format: hw.face.bayFormat ?? (hU === 1 ? 'sff' : 'lff') }
-  const t = hw.type.toLowerCase()
-  if (hw.category === 'storage') {
-    if (t.includes('san')) return { count: hU * 12, format: 'sff' }
-    return { count: hU * 6 > 12 ? hU * 4 : hU === 1 ? 4 : 12, format: 'lff' }
-  }
-  if (hw.category === 'server') {
-    if (hU === 1) return { count: hw.depthMm < 500 ? 4 : 10, format: hw.depthMm < 500 ? 'lff' : 'sff' }
-    if (hU === 2) return { count: 24, format: 'sff' }
-    return { count: 8 * Math.min(4, hU - 2), format: 'sff' }
-  }
-  return { count: 0, format: 'sff' }
+  return frontBays(hw)
 }
 
 /** Breite der Frontblende in px: 19" = 1024 px, 10" (254 mm) im selben Maßstab */
@@ -231,6 +220,8 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
   }
 
   /** Feld mit Laufwerksschächten in einem Bereich */
+  // bearbeitetes Gehäuse: unbestückte Schächte als Blindeinschub
+  const isEmpty = (i: number) => !!hw.face?.bayFilled && !hw.face.bayFilled[i]
   const bayField = (x0: number, x1: number, count: number, format: 'sff' | 'lff') => {
     if (count <= 0) return
     const y0 = 6
@@ -242,7 +233,7 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
       const bw = Math.min(mm(15.2), (x1 - x0) / perRow)
       const bh = h / rows
       const startX = x1 - perRow * bw
-      for (let r = 0; r < rows; r++) for (let k = 0; k < perRow && r * perRow + k < count; k++) bay(startX + k * bw + 1, y0 + r * bh + 1, bw - 2, bh - 2, true, r * perRow + k)
+      for (let r = 0; r < rows; r++) for (let k = 0; k < perRow && r * perRow + k < count; k++) bay(startX + k * bw + 1, y0 + r * bh + 1, bw - 2, bh - 2, true, r * perRow + k, isEmpty(r * perRow + k))
     } else {
       // 3,5" quer: ca. 102 × 26 mm
       const cols = Math.max(1, Math.min(4, Math.floor((x1 - x0) / mm(104))))
@@ -251,7 +242,7 @@ export function drawFace(hw: HardwareModel): FaceCanvases {
       const bh = Math.min(mm(27), h / rows)
       const startX = x1 - cols * bw
       const startY = y0 + (h - rows * bh) / 2
-      for (let r = 0; r < rows; r++) for (let k = 0; k < cols && r * cols + k < count; k++) bay(startX + k * bw + 1.5, startY + r * bh + 1.5, bw - 3, bh - 3, false, r * cols + k)
+      for (let r = 0; r < rows; r++) for (let k = 0; k < cols && r * cols + k < count; k++) bay(startX + k * bw + 1.5, startY + r * bh + 1.5, bw - 3, bh - 3, false, r * cols + k, isEmpty(r * cols + k))
     }
   }
 

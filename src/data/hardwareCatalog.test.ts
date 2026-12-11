@@ -3,9 +3,9 @@ import { HARDWARE_CATALOG } from './hardwareCatalog'
 import { baysFor, sfpCount } from '../components/rack3d/faceDesign'
 
 describe('Hardware-Katalog', () => {
-  it('hat 242 Geräte mit eindeutigen IDs', () => {
-    expect(HARDWARE_CATALOG).toHaveLength(242)
-    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(242)
+  it('hat 297 Geräte mit eindeutigen IDs', () => {
+    expect(HARDWARE_CATALOG).toHaveLength(297)
+    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(297)
   })
   it('hat plausible Werte', () => {
     for (const h of HARDWARE_CATALOG) {
