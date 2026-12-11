@@ -526,8 +526,8 @@ export type Rect2 = [number, number, number, number]
 function studioObstacles(nd: number): Rect2[] {
   const { desks, lounge } = studioLayout(nd)
   const out: Rect2[] = desks.map((d) => {
-    // Tisch (Breite × 0,8 m) plus Stuhl davor (bis 1,1 m)
-    const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 1.1], [d.width / 2, 1.1]].map(([x, z]) => [
+    // Tisch (Breite × 0,8 m) plus Stuhlbereich davor (bis 0,95 m)
+    const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 0.95], [d.width / 2, 0.95]].map(([x, z]) => [
       d.pos[0] + x * Math.cos(d.rot) + z * Math.sin(d.rot),
       d.pos[2] - x * Math.sin(d.rot) + z * Math.cos(d.rot),
     ])
@@ -762,7 +762,8 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
   )
 }
 
-const R_BODY = 0.3
+/** Körperradius beim Laufen: klein genug, um direkt an Tische heranzutreten */
+const R_BODY = 0.22
 
 /** Begrenzung des begehbaren Raums (Innenseite der Wände) */
 function roomBounds(nd: number) {
@@ -992,9 +993,15 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
   }, [nd, gallery, sizes, places])
   const upper = useMemo(() => {
     const { island, storage } = studioLayout(nd)
+    // eng an den echten Möbeln: Arbeitsplatte (mit Überstand) und die drei Hocker einzeln, damit man direkt an den Tisch treten kann
+    const [ix, , iz] = island
+    const stool = (dx: number, dz: number): Rect2 => [ix + dx - 0.24, ix + dx + 0.24, iz + dz - 0.24, iz + dz + 0.24]
     return [
       ...galleryObstacles(gallery).upper,
-      [island[0] - ISLAND.w / 2 - 0.1, island[0] + ISLAND.w / 2 + 0.1, island[2] - ISLAND.d / 2 - 0.95, island[2] + ISLAND.d / 2 + 0.95],
+      [ix - ISLAND.w / 2 - 0.06, ix + ISLAND.w / 2 + 0.06, iz - ISLAND.d / 2 - 0.08, iz + ISLAND.d / 2 + 0.08],
+      stool(-0.9, ISLAND.d / 2 + 0.55),
+      stool(0.95, ISLAND.d / 2 + 0.6),
+      stool(0.2, -ISLAND.d / 2 - 0.55),
       [storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]],
     ] as Rect2[]
   }, [gallery, nd])
