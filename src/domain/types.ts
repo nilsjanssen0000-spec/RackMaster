@@ -284,7 +284,8 @@ export interface PlacedDevice {
 
 /** Platz eines Schranks im Studio */
 export type RoomPlacement =
-  | { mode: 'slot'; niche: 0 | 1; index: number }
+  /** niche: Reihe im Serverraum (0/1) oder 2 = Speicherraum auf der Galerie */
+  | { mode: 'slot'; niche: 0 | 1 | 2; index: number }
   | { mode: 'free'; x: number; z: number; rotDeg: number }
 
 /** Eintrag im Änderungsprotokoll eines Schranks */

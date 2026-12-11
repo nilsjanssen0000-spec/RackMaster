@@ -56,3 +56,40 @@ describe('Aufstellung im Studio', () => {
     expect(f1 - f0).toBeGreaterThanOrEqual(AISLE)
   })
 })
+
+import { STORAGE_SLOTS, freeStorageIndex, storageRectToWorld, storageToWorld } from './roomLayout'
+describe('Speicherraum auf der Galerie', () => {
+  const g = roomGeometry(racks, undefined, { zWall: 17, y: 3.8, height: 2.6 })
+  const st = g.storage!
+  it('liegt hinter der Rückwand, Öffnung mittig bei x = 0', () => {
+    const a = storageToWorld(st, st.room.front.x0, 0)
+    const b = storageToWorld(st, st.room.front.x1, 0)
+    expect(a.x + b.x).toBeCloseTo(0)
+    expect(a.z).toBeGreaterThan(17)
+    const r = storageRectToWorld(st, [st.room.x0, st.room.x1, st.room.z0, st.room.z1])
+    expect(r[2]).toBeGreaterThan(17)
+    expect(r[0]).toBeLessThan(r[1])
+  })
+  it('stellt Schränke mit festem Speicherplatz in den Speicherraum (eine Reihe)', () => {
+    const list = [{ id: 'a', ...size, placement: { mode: 'slot' as const, niche: 2 as const, index: 1 } }, { id: 'b', ...size }]
+    const m = resolvePlacements(list, g, 0)
+    expect(m.get('a')!.slot).toEqual({ niche: 2, index: 1 })
+    expect(m.get('a')!.y).toBe(3.8)
+    expect(m.get('a')!.z).toBeGreaterThan(17)
+    expect(m.get('b')!.slot!.niche).not.toBe(2)
+    expect(freeStorageIndex(m)).toBe(0)
+    expect(st.slots).toHaveLength(STORAGE_SLOTS)
+  })
+  it('ohne Speicherraum fällt ein Speicherplatz auf automatische Aufstellung zurück', () => {
+    const m = resolvePlacements([{ id: 'a', ...size, placement: { mode: 'slot' as const, niche: 2 as const, index: 1 } }], geo, 0)
+    expect(m.get('a')!.slot!.niche).not.toBe(2)
+  })
+})
+import { nextStorageIndex } from './roomLayout'
+describe('In den Speicherraum', () => {
+  it('nimmt den nächsten freien Platz, null wenn alle belegt', () => {
+    const list = [0, 1, 2, 3].map((i) => ({ id: `s${i}`, placement: { mode: 'slot' as const, niche: 2 as const, index: i } }))
+    expect(nextStorageIndex(list, 'x')).toBe(4)
+    expect(nextStorageIndex([...list, { id: 's4', placement: { mode: 'slot' as const, niche: 2 as const, index: 4 } }], 'x')).toBeNull()
+  })
+})

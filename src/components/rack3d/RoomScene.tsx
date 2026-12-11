@@ -5,8 +5,8 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import * as THREE from 'three'
 import type { RoomSettings } from '../../store/useRackStore'
 import type { Rack, RoomPlacement } from '../../domain/types'
-import { dropPlacement, footprint, resolvePlacements, roomGeometry } from '../../domain/roomLayout'
-import type { RoomGeometry } from '../../domain/roomLayout'
+import { STORAGE_NICHE, STORAGE_OPEN, dropPlacement, footprint, resolvePlacements, roomGeometry, storageRectToWorld } from '../../domain/roomLayout'
+import type { RoomGeometry, StorageRoom } from '../../domain/roomLayout'
 import { serverRoomStatus } from '../../domain/serverRoom'
 import { useRackStore } from '../../store/useRackStore'
 import { ServerRoom } from './ServerRoom'
@@ -489,6 +489,11 @@ const PLANT_Y = 1.98
 const SIDEBOARD_SCALE = 1.15
 const SIDEBOARD_W = 3 * USM_ELEMENT_W * SIDEBOARD_SCALE
 
+/** Speicherraum: Höhe der Öffnung/Glasfront auf der Galerie */
+const STORAGE_NH = 2.3
+/** Bücherregal auf der Galerie */
+const BOOKSHELF_X = 4.0
+
 /** Pflanzen an der Rückwand zwischen den Arbeitsplätzen */
 const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 4.6]
 
@@ -707,10 +712,25 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       </mesh>
 
       {/* Rückseite (bisher leer): Putzwand mit Lichtfuge, roter LED-Kante und drittem Arbeitsplatz */}
-      <mesh position={[0, ROOM_H / 2, zFront + 0.01]} rotation={[0, Math.PI, 0]} receiveShadow>
-        <planeGeometry args={[X1 - X0, ROOM_H]} />
-        <meshStandardMaterial map={wallTex} roughness={0.85} />
-      </mesh>
+      {/* Rückwand mit Öffnung zur Speicherraum-Nische auf der Galerie */}
+      {([
+        [X0, X1, 0, GAL_Y],
+        [X0, -STORAGE_OPEN / 2, GAL_Y, ROOM_H],
+        [STORAGE_OPEN / 2, X1, GAL_Y, ROOM_H],
+        [-STORAGE_OPEN / 2, STORAGE_OPEN / 2, GAL_Y + STORAGE_NH, ROOM_H],
+      ] as [number, number, number, number][]).map(([a, b, y0, y1], i) => (
+        <mesh key={i} position={[(a + b) / 2, (y0 + y1) / 2, zFront + 0.01]} rotation={[0, Math.PI, 0]} receiveShadow>
+          <planeGeometry args={[b - a, y1 - y0]} />
+          <meshStandardMaterial map={wallTex} roughness={0.85} />
+        </mesh>
+      ))}
+      {/* kleine Nische vor dem Speicherraum: Laibungen, Sturz, Boden */}
+      <group position={[0, GAL_Y, zFront]}>
+        {[-1, 1].map((sd) => <Box key={sd} position={[sd * (STORAGE_OPEN / 2 + 0.05), (ROOM_H - GAL_Y) / 2, STORAGE_NICHE / 2 + 0.01]} size={[0.1, ROOM_H - GAL_Y, STORAGE_NICHE]} color={WALL} roughness={0.85} />)}
+        <Box position={[0, STORAGE_NH + (ROOM_H - GAL_Y - STORAGE_NH) / 2, STORAGE_NICHE / 2 + 0.01]} size={[STORAGE_OPEN + 0.2, ROOM_H - GAL_Y - STORAGE_NH, STORAGE_NICHE]} color={WALL} roughness={0.85} />
+        <Box position={[0, -0.01, STORAGE_NICHE / 2 + 0.01]} size={[STORAGE_OPEN, 0.02, STORAGE_NICHE]} color="#4a4d52" roughness={0.55} />
+        <Strip position={[0, STORAGE_NH - 0.012, 0.04]} size={[STORAGE_OPEN - 0.1, 0.012, 0.012]} color={RED} intensity={5} />
+      </group>
       <Strip position={[0, 0.04, zFront - 0.012]} size={[X1 - X0, 0.02, 0.01]} intensity={3} />
       <Box position={[0, ROOM_H - 0.12, zFront - 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
       <Strip position={[0, ROOM_H - 0.245, zFront - 0.6]} size={[X1 - X0, 0.012, 0.012]} color={RED} intensity={5} />
@@ -772,7 +792,8 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         <Plant position={[-8.2, 0, zFront - 0.5]} height={1.5} seed={31} />
         <Plant position={[-1.9, 0, zFront - 0.5]} height={1.2} seed={33} />
         <Plant position={[7.6, 0, zFront - 0.6]} height={1.6} seed={35} />
-        {/* Bücherregal an der Rückwand */}
+        {/* Bücherregal an der Rückwand, für den Speicherraum nach links gerückt (Nils' Wunsch 2026-12-12) */}
+        <group position={[BOOKSHELF_X, 0, 0]}>
         <Box position={[0, 1.0, zFront - 0.2]} size={[3.0, 2.0, 0.36]} color={WALNUT} />
         {[0.45, 0.95, 1.45].map((y) => (
           <group key={y}>
@@ -782,6 +803,7 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
             ))}
           </group>
         ))}
+        </group>
       </group>
       <Garden gx={X1} z0={nd} z1={zFront} />
     </group>
@@ -809,6 +831,27 @@ function walkZones(geo: RoomGeometry): Rect2[] {
   ]
 }
 
+/** Begehbar nur auf der Galerie: Nische und Speicherraum hinter der Rückwand */
+function storageZones(st: StorageRoom): Rect2[] {
+  const r = st.room
+  return [
+    [-STORAGE_OPEN / 2, STORAGE_OPEN / 2, st.zWall - 0.8, st.zWall + STORAGE_NICHE + 0.8],
+    storageRectToWorld(st, [r.x0, r.x1, r.z0, r.z1 + R_BODY]),
+  ]
+}
+
+/** Speicherraum: Glasfront, Wandstück, Tür und Kühlgerät (Welt) */
+function storageObstacles(st: StorageRoom, doorOpen: boolean): Rect2[] {
+  const r = st.room
+  const loc: Rect2[] = [
+    [r.front.x0, r.door.x0 - 0.02, -0.1, 0.05],
+    [r.door.x1 + 0.02, r.front.x1, -0.1, 0.05],
+    [r.aisleX - 0.8, r.aisleX + 0.8, r.z0, r.z0 + 0.85],
+    doorOpen ? [r.door.x0 - 0.05, r.door.x0 + 0.05, -1.05, -0.02] : [r.door.x0, r.door.x1, -0.05, 0.03],
+  ]
+  return loc.map((q) => storageRectToWorld(st, q))
+}
+
 /** Glasfront mit Wandstück, Tür nur offen passierbar; Kühlgerät im Serverraum */
 function serverObstacles(geo: RoomGeometry, doorOpen: boolean): Rect2[] {
   const sr = geo.server
@@ -828,14 +871,16 @@ function roomBounds(nd: number) {
 }
 
 /** Laufmodus: WASD/Pfeiltasten laufen, Maus ziehen zum Umsehen, Shift schneller. Wände und Möbel sind Hindernisse, die Treppe führt auf die Galerie. */
-interface Stand { key: string; x: number; z: number; yaw: number; pitch: number }
+interface Stand { key: string; x: number; z: number; yaw: number; pitch: number; /** Bodenhöhe des Standpunkts */ level?: number }
 
-function WalkControls({ nd, obstacles, upper, gallery, zones, stand, grabbing }: {
+function WalkControls({ nd, obstacles, upper, gallery, zones, upperZones = [], stand, grabbing }: {
   nd: number
   obstacles: Rect2[]
   upper: Rect2[]
   gallery: GalleryGeo
   zones: Rect2[]
+  /** nur auf der Galerie begehbar (Speicherraum) */
+  upperZones?: Rect2[]
   /** Standpunkt vor dem aktiven Schrank: beim Betreten des Raums und bei jedem Schrankwechsel gleitet man dorthin */
   stand: Stand
   /** wird gerade ein Schrank gezogen, dreht die Maus die Ansicht nicht */
@@ -905,7 +950,8 @@ function WalkControls({ nd, obstacles, upper, gallery, zones, stand, grabbing }:
 
   const b = roomBounds(nd)
   // begehbar: Halle, Eingangsnische und Serverraum (Körperradius Abstand zu deren Wänden)
-  const inside = (x: number, z: number) => zones.some(([ax, bx, az, bz]) => x >= ax + R_BODY && x <= bx - R_BODY && z >= az + R_BODY && z <= bz - R_BODY)
+  const within = (list: Rect2[], x: number, z: number) => list.some(([ax, bx, az, bz]) => x >= ax + R_BODY && x <= bx - R_BODY && z >= az + R_BODY && z <= bz - R_BODY)
+  const inside = (x: number, z: number) => within(zones, x, z) || (level.current > GAL_Y - 0.5 && within(upperZones, x, z))
   const hits = (list: Rect2[], x: number, z: number) => list.some(([ax, bx, az, bz]) => x > ax - R_BODY && x < bx + R_BODY && z > az - R_BODY && z < bz + R_BODY)
   /** Ziel erlaubt? Liefert die neue Bodenhöhe oder null */
   const step = (x: number, z: number): number | null => {
@@ -940,7 +986,7 @@ function WalkControls({ nd, obstacles, upper, gallery, zones, stand, grabbing }:
       const e = gl0.t * gl0.t * (3 - 2 * gl0.t)
       camera.position.x = gl0.from[0] + (gl0.to.x - gl0.from[0]) * e
       camera.position.z = gl0.from[1] + (gl0.to.z - gl0.from[1]) * e
-      level.current = 0
+      level.current = gl0.to.level ?? 0
       a.yaw = l.yaw + shortAngle(gl0.to.yaw - l.yaw)
       a.pitch = gl0.to.pitch
       vel.current = { x: 0, z: 0 }
@@ -990,7 +1036,7 @@ function WalkControls({ nd, obstacles, upper, gallery, zones, stand, grabbing }:
 /** Ein Schrank im Studio: aktiv (Geräte wählbar) oder nur Ansicht; im Verschiebemodus ziehbar */
 function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivate, props }: {
   rack: Rack
-  place: { x: number; z: number; rotDeg: number }
+  place: { x: number; z: number; rotDeg: number; y?: number }
   active: boolean
   moveMode: boolean
   dragging: boolean
@@ -1002,7 +1048,7 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
   const dropY = lift > 0.2 ? Math.max(-lift + 0.05, Math.min(0, 3.0 - (lift + H))) : 0
   return (
     <group
-      position={[place.x, dropY + (dragging ? 0.03 : 0), place.z]}
+      position={[place.x, (place.y ?? 0) + dropY + (dragging ? 0.03 : 0), place.z]}
       rotation={[0, THREE.MathUtils.degToRad(place.rotDeg), 0]}
       onPointerDown={(e) => {
         if (!moveMode || e.nativeEvent.button !== 0) return
@@ -1053,7 +1099,12 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
 }) {
   const sizes = useMemo(() => racks.map((r) => ({ id: r.id, placement: r.placement, ...rackDimensions(r) })), [racks])
   // freie Aufstellung nur vor dem Podest (darunter liegt das Büro)
-  const geo = useMemo(() => roomGeometry(sizes, { x0: X0, x1: X1, len: ROOM_LEN - GAL_DEPTH - 0.2 - PODIUM_STEPS * PODIUM_TREAD - 0.1 }), [sizes])
+  const geo = useMemo(() => {
+    const g0 = roomGeometry(sizes, { x0: X0, x1: X1, len: ROOM_LEN - GAL_DEPTH - 0.2 - PODIUM_STEPS * PODIUM_TREAD - 0.1 })
+    // Speicherraum hinter der Galerie-Rückwand (Rückwand bei nd + ROOM_LEN)
+    return roomGeometry(sizes, { x0: X0, x1: X1, len: ROOM_LEN - GAL_DEPTH - 0.2 - PODIUM_STEPS * PODIUM_TREAD - 0.1 }, { zWall: g0.nd + ROOM_LEN, y: GAL_Y, height: ROOM_H - GAL_Y })
+  }, [sizes])
+  const st = geo.storage!
   const nd = geo.nd
   const places = useMemo(() => resolvePlacements(sizes, geo, 0), [sizes, geo])
   const nh = NICHE_H
@@ -1064,8 +1115,11 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
   const setRoom = useRackStore((s) => s.setRoom)
   const doorOpen = !!room.serverDoor
   const toggleDoor = () => setRoom({ serverDoor: !doorOpen })
+  const storeOpen = !!room.storageDoor
+  const toggleStore = () => setRoom({ storageDoor: !storeOpen })
   const lookup = props.lookup
-  const status = serverRoomStatus(racks.filter((r) => places.get(r.id)?.slot), lookup)
+  const status = serverRoomStatus(racks.filter((r) => { const sl = places.get(r.id)?.slot; return sl && sl.niche !== 2 }), lookup)
+  const storeStatus = serverRoomStatus(racks.filter((r) => places.get(r.id)?.slot?.niche === 2), lookup, st.slots.length)
   const gallery = useMemo(() => galleryGeometry(X0, X1, nd + ROOM_LEN), [nd])
   const active = places.get(props.rack.id) ?? { x: geo.nicheX[1], z: 0.5, rotDeg: 0 }
   const rackX = active.x
@@ -1075,6 +1129,14 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
   const stand = useMemo(() => {
     let x = active.x + Math.sin(ry) * ((act?.D ?? 1) / 2 + 2.0)
     let z = active.z + Math.cos(ry) * ((act?.D ?? 1) / 2 + 2.0)
+    if (active.slot?.niche === 2) {
+      // Speicherraum: im Gang gegenüber, etwas Richtung Tür
+      const lz = st.origin.z - active.z
+      const sx = st.room.aisleX + 0.35
+      const sz = Math.min(-0.45, lz + 1.6)
+      const yawS = Math.atan2(-(active.x - (st.origin.x - sx)), -(active.z - (st.origin.z - sz)))
+      return { key: props.rack.id, x: st.origin.x - sx, z: st.origin.z - sz, yaw: yawS, pitch: -0.12, level: GAL_Y }
+    }
     if (active.z < 0) {
       // gegenüberliegende Gangseite, etwas Richtung Tür: Front schräg im Blick
       x = geo.server.aisleX + Math.sign(geo.server.aisleX - active.x) * 0.3
@@ -1084,7 +1146,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
     // Blick zur Schrankmitte (Vorwärtsrichtung der Kamera ist (−sin yaw, −cos yaw))
     const yaw = Math.atan2(-(active.x - x), -(active.z - z))
     return { key: props.rack.id, x, z, yaw, pitch: -0.08 }
-  }, [props.rack.id, active.x, active.z, ry, act?.D, geo.server.aisleX])
+  }, [props.rack.id, active.x, active.z, active.slot?.niche, ry, act?.D, geo.server.aisleX, st])
   // beim Ziehen eines Schranks nicht gleichzeitig umsehen
   const grabbing = useRef(false)
   const [drag, setDrag] = useState<{ id: string; dx: number; dz: number; x: number; z: number } | null>(null)
@@ -1095,7 +1157,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
     const list = [...studioObstacles(nd), ...galleryObstacles(gallery).ground]
     for (const s of sizes) {
       const p = places.get(s.id)
-      if (p) list.push(footprint(p, s))
+      if (p && !p.y) list.push(footprint(p, s))
     }
     list.push(...serverObstacles(geo, doorOpen))
     return list
@@ -1117,8 +1179,13 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
       ...islandRects,
       [hx - span, hx + span, hz - 0.1, hz + Math.max((0.02 + USM_DEPTH_DEEP) * SIDEBOARD_SCALE, 0.06 + SPEAKER.d) + 0.06],
       [storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]],
+      // Bücherregal an der Rückwand
+      [BOOKSHELF_X - 1.6, BOOKSHELF_X + 1.6, storage[1] - 0.45, storage[1]],
+      // Speicherraum: Glasfront, Tür, Kühlgerät, Schränke
+      ...storageObstacles(st, storeOpen),
+      ...sizes.flatMap((sz) => { const p = places.get(sz.id); return p?.y ? [footprint(p, sz)] : [] }),
     ] as Rect2[]
-  }, [gallery, nd])
+  }, [gallery, nd, st, storeOpen, sizes, places])
 
   const grab = (id: string, point: THREE.Vector3) => {
     const p = places.get(id)
@@ -1184,7 +1251,11 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
       ))}
       <Spot position={[geo.nicheX[1], TRUSS_Y - 0.3, nd + 2]} target={[geo.nicheX[1], 1.0, nd - 0.2]} angle={0.45} intensity={26} distance={8} color="#fff2e0" />
       <Studio nd={nd} niches={niches} gallery={gallery} onOpenStorage={onOpenStorage} storageCount={storageCount} />
-      <ServerRoom geo={geo} nh={nh} wallColor={WALL} doorOpen={doorOpen} onToggleDoor={toggleDoor} status={status} />
+      <ServerRoom room={geo.server} nh={nh} wallColor={WALL} doorOpen={doorOpen} onToggleDoor={toggleDoor} status={status} />
+      {/* Speicherraum auf der Galerie: wie der Serverraum, um 180° gedreht hinter der Rückwand, eine Reihe */}
+      <group position={[st.origin.x, st.origin.y, st.origin.z]} rotation={[0, Math.PI, 0]}>
+        <ServerRoom room={st.room} rows={1} height={st.height} nh={STORAGE_NH} wallColor={WALL} doorOpen={storeOpen} onToggleDoor={toggleStore} status={storeStatus} title="SPEICHERRAUM" />
+      </group>
       {racks.map((r) => {
         const p = places.get(r.id)
         if (!p) return null
@@ -1193,7 +1264,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
           <PlacedRack
             key={r.id}
             rack={r}
-            place={dragging ? { x: drag.x, z: drag.z, rotDeg: p.slot ? 0 : p.rotDeg } : p}
+            place={dragging ? { x: drag.x, z: drag.z, rotDeg: p.slot ? 0 : p.rotDeg, y: p.y } : p}
             active={r.id === props.rack.id}
             moveMode={moveMode}
             dragging={dragging}
@@ -1215,7 +1286,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
           <meshBasicMaterial transparent opacity={0} depthWrite={false} />
         </mesh>
       )}
-      <WalkControls nd={nd} obstacles={obstacles} upper={upper} gallery={gallery} zones={walkZones(geo)} stand={stand} grabbing={grabbing} />
+      <WalkControls nd={nd} obstacles={obstacles} upper={upper} gallery={gallery} zones={walkZones(geo)} upperZones={storageZones(st)} stand={stand} grabbing={grabbing} />
     </Canvas>
     {notice && <div className="room-notice glass" role="status">{notice}</div>}
     </>

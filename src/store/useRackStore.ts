@@ -278,6 +278,8 @@ export interface RoomSettings {
   niche?: 'left' | 'right'
   /** Glastür zum Serverraum offen */
   serverDoor?: boolean
+  /** Glastür zum Speicherraum (Galerie) offen */
+  storageDoor?: boolean
 }
 
 export const DEFAULT_ROOM: RoomSettings = { enabled: false, wallOffset: 0, niche: 'left' }
@@ -303,7 +305,7 @@ export const useRackStore = create<RackState>()(
         companyName: '',
         blockedAt: null,
         room: { ...DEFAULT_ROOM },
-        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', serverDoor: s.room.serverDoor ?? false, ...patch } })),
+        setRoom: (patch) => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled, wallOffset: s.room.wallOffset ?? 0, niche: s.room.niche ?? 'left', serverDoor: s.room.serverDoor ?? false, storageDoor: s.room.storageDoor ?? false, ...patch } })),
         resetRoom: () => set((s) => ({ room: { ...DEFAULT_ROOM, enabled: s.room.enabled } })),
         storage: [],
         saveStorageItem: (item) => {

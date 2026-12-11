@@ -8,6 +8,7 @@ import { RackElevation } from '../components/RackElevation'
 import { SlotEditor } from '../components/SlotEditor'
 import { StorageDialog } from '../components/StorageDialog'
 import { deviceHw } from '../domain/modules'
+import { nextStorageIndex } from '../domain/roomLayout'
 import { computePower, computeStats, deviceName, extendKind, usableDepthMm, validateRack } from '../domain/rackLogic'
 import type { BaseType, DoorType, MountInch, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
@@ -241,6 +242,14 @@ export function RackDesigner() {
         {room.enabled && moveMode && (
           <div className="move-bar glass" role="group" aria-label="Schrank im Raum">
             <span>Schrank ziehen: rastet im Serverraum ein oder steht frei im Raum · <b>{rack.name}</b></span>
+            {rack.placement?.mode === 'slot' && rack.placement.niche === 2 ? (
+              <button type="button" className="chip" onClick={() => setRackPlacement(rack.id, undefined)} title="Schrank zurück in den Serverraum stellen">In den Serverraum</button>
+            ) : (
+              <button type="button" className="chip" disabled={nextStorageIndex(racks, rack.id) === null} onClick={() => {
+                const i = nextStorageIndex(racks, rack.id)
+                if (i !== null) setRackPlacement(rack.id, { mode: 'slot', niche: 2, index: i })
+              }} title="Schrank in den Speicherraum auf der Galerie stellen (eine Reihe, 5 Plätze)">In den Speicherraum</button>
+            )}
             <button type="button" className="chip" disabled={rack.placement?.mode !== 'free'} onClick={() => {
               const p = rack.placement
               if (p?.mode === 'free') setRackPlacement(rack.id, { ...p, rotDeg: (p.rotDeg + 90) % 360 })

@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import type { RoomGeometry } from '../../domain/roomLayout'
+import type { ServerRoom as ServerRoomGeo } from '../../domain/roomLayout'
 import { DOOR_W, SERVER_H, WALL_GAP } from '../../domain/roomLayout'
 import type { ServerRoomStatus } from '../../domain/serverRoom'
 
@@ -67,7 +67,7 @@ function useTileTexture(perforated: boolean, repeat: [number, number]) {
 }
 
 /** Inhalt des Statusmonitors (neu gezeichnet, wenn sich eine Kennzahl ändert) */
-function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date): HTMLCanvasElement {
+function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: string): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = 1600
   canvas.height = 600
@@ -82,7 +82,7 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date): HTMLCan
   const label = st.level === 'error' ? `${st.errors} Fehler` : st.level === 'warn' ? `${st.warnings} Warnungen` : 'Alle Systeme normal'
   g.font = '600 34px system-ui, -apple-system, sans-serif'
   g.fillStyle = '#8fa3bf'
-  g.fillText('SERVERRAUM · STATUS', 70, 78)
+  g.fillText(`${title} · STATUS`, 70, 78)
   g.textAlign = 'right'
   g.fillStyle = doorOpen ? '#ffb340' : '#8fa3bf'
   g.fillText(doorOpen ? 'TÜR OFFEN' : 'TÜR GESCHLOSSEN', W - 70, 78)
@@ -148,11 +148,11 @@ function useMinute() {
   return now
 }
 
-function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean) {
+function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean, title: string) {
   const key = JSON.stringify(st)
   const minute = useMinute()
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(drawStatus(JSON.parse(key) as ServerRoomStatus, doorOpen, new Date(minute * 60000)))
+    const t = new THREE.CanvasTexture(drawStatus(JSON.parse(key) as ServerRoomStatus, doorOpen, new Date(minute * 60000), title))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     // die Innenseite des Zylinders wird von hinten gesehen: Bild horizontal spiegeln
@@ -160,7 +160,7 @@ function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean) {
     t.repeat.x = -1
     t.offset.x = 1
     return t
-  }, [key, doorOpen, minute])
+  }, [key, doorOpen, minute, title])
   useEffect(() => () => tex.dispose(), [tex])
   return tex
 }
@@ -169,8 +169,8 @@ function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean) {
 const TURN = 0.4
 
 /** Curved-Monitor (1800R) mit Wandarm. Ursprung = Wandpunkt, Bildschirm zeigt nach +z */
-function CurvedMonitor({ position, st, doorOpen }: { position: [number, number, number]; st: ServerRoomStatus; doorOpen: boolean }) {
-  const tex = useStatusTexture(st, doorOpen)
+function CurvedMonitor({ position, st, doorOpen, title }: { position: [number, number, number]; st: ServerRoomStatus; doorOpen: boolean; title: string }) {
+  const tex = useStatusTexture(st, doorOpen, title)
   const R = 1.8
   const w = 1.2
   const h = 0.45
@@ -241,8 +241,15 @@ function GlassDoor({ x0, h, open, onToggle }: { x0: number; h: number; open: boo
   )
 }
 
-export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status }: {
-  geo: RoomGeometry
+export function ServerRoom({ room, nh, wallColor, doorOpen, onToggleDoor, status, rows = 2, height = SERVER_H, title = 'SERVERRAUM' }: {
+  /** Grundriss im lokalen Rahmen (Front bei z = 0, Raum bei z < 0) */
+  room: ServerRoomGeo
+  /** 2 Reihen (Serverraum) oder 1 Reihe an der linken Wand (Speicherraum) */
+  rows?: 1 | 2
+  /** lichte Raumhöhe */
+  height?: number
+  /** Überschrift auf dem Statusmonitor */
+  title?: string
   /** Höhe der Nische = Höhe der Glasfront */
   nh: number
   wallColor: string
@@ -250,7 +257,7 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
   onToggleDoor: () => void
   status: ServerRoomStatus
 }) {
-  const sr = geo.server
+  const sr = room
   const w = sr.x1 - sr.x0
   const d = sr.z1 - sr.z0
   const cx = (sr.x0 + sr.x1) / 2
@@ -260,12 +267,12 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
   const aisleRep = useMemo<[number, number]>(() => [2, aisleLen / 0.6], [aisleLen])
   const floor = useTileTexture(false, floorRep)
   const aisle = useTileTexture(true, aisleRep)
-  const H = SERVER_H
+  const H = height
   // Glasfelder der Front: zwischen Wandstück und Tür sowie rechts der Tür
   const panes: [number, number][] = [[sr.wall.x1, sr.door.x0], [sr.door.x1, sr.front.x1]]
   const mullions = [sr.wall.x1, sr.door.x0, sr.door.x1, sr.front.x1]
   // Mitte der beiden Schrankreihen (Rückseite an der Wand, typische Tiefe 1 m)
-  const rowXs = [sr.x0 + WALL_GAP + 0.5, sr.x1 - WALL_GAP - 0.5]
+  const rowXs = rows === 2 ? [sr.x0 + WALL_GAP + 0.5, sr.x1 - WALL_GAP - 0.5] : [sr.x0 + WALL_GAP + 0.5]
   return (
     <group>
       {/* Boden, Wände, Decke */}
@@ -298,10 +305,10 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
       {/* Kabeltrassen über beiden Reihen */}
       {rowXs.map((x) => (
         <group key={x}>
-          <B p={[x, 2.55, cz - 0.2]} s={[0.5, 0.012, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />
-          {[-1, 1].map((sd) => <B key={sd} p={[x + sd * 0.25, 2.6, cz - 0.2]} s={[0.012, 0.1, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />)}
+          <B p={[x, H - 0.45, cz - 0.2]} s={[0.5, 0.012, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />
+          {[-1, 1].map((sd) => <B key={sd} p={[x + sd * 0.25, H - 0.4, cz - 0.2]} s={[0.012, 0.1, d - 1.2]} c="#2b2d31" m={0.6} r={0.4} shadow={false} />)}
           {/* Kabelbündel in der Trasse */}
-          {[-0.12, 0, 0.12].map((o, k) => <B key={k} p={[x + o, 2.585, cz - 0.2]} s={[0.07, 0.05, d - 1.25]} c={['#b3121f', '#3a3c40', '#1f1f22'][k]} r={0.7} shadow={false} />)}
+          {[-0.12, 0, 0.12].map((o, k) => <B key={k} p={[x + o, H - 0.415, cz - 0.2]} s={[0.07, 0.05, d - 1.25]} c={['#b3121f', '#3a3c40', '#1f1f22'][k]} r={0.7} shadow={false} />)}
         </group>
       ))}
       {/* Umluftkühlgerät an der Stirnseite, Kaltluft in den Gang */}
@@ -326,7 +333,7 @@ export function ServerRoom({ geo, nh, wallColor, doorOpen, onToggleDoor, status 
       <B p={[(sr.wall.x1 + sr.front.x1) / 2, nh - 0.025, -0.02]} s={[sr.front.x1 - sr.wall.x1, 0.05, 0.06]} c={FRAME} m={0.7} r={0.3} />
       <B p={[(sr.wall.x1 + sr.front.x1) / 2, 0.015, -0.02]} s={[sr.front.x1 - sr.wall.x1, 0.03, 0.06]} c={FRAME} m={0.7} r={0.3} />
       <GlassDoor x0={sr.door.x0} h={nh - 0.05} open={doorOpen} onToggle={onToggleDoor} />
-      <CurvedMonitor position={[(sr.wall.x0 + sr.wall.x1) / 2, 1.6, 0.04]} st={status} doorOpen={doorOpen} />
+      <CurvedMonitor position={[(sr.wall.x0 + sr.wall.x1) / 2, 1.6, 0.04]} st={status} doorOpen={doorOpen} title={title} />
     </group>
   )
 }
