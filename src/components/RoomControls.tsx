@@ -23,7 +23,7 @@ export function RoomControls() {
           <div className="room-actions">
             <button type="button" className="btn small ghost" onClick={resetRoom}>Zurücksetzen</button>
           </div>
-          <p className="hint">Der Schrank steht in der Wandnische links oder rechts vom Pflanzenbild, Wandschränke hängen dort. Mit der Maus drehen und zoomen.</p>
+          <p className="hint">Bevorzugte Nische für Schränke ohne festen Platz: links oder rechts vom Pflanzenbild, Wandschränke hängen dort. Einzelne Schränke verschiebst du mit „Schränke verschieben“.</p>
         </div>
       )}
     </div>

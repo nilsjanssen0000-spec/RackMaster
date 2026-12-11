@@ -37,6 +37,8 @@ export interface RackModelProps {
   highlightCableId?: string | null
   /** Doppelklick auf einen ausziehbaren Fachboden / eine Schublade */
   onToggleExtend?: (id: string) => void
+  /** Graue Montagewand hinter Wandschränken zeigen (Einzelansicht); im Raum hängt der Schrank an der Nischenwand */
+  showMountWall?: boolean
 }
 
 
@@ -285,7 +287,7 @@ function Device({ device, hw, rack, frontRailZ, baseY, selected, hasError, onSel
   )
 }
 
-export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat, showCables, highlightCableId, onToggleExtend }: RackModelProps) {
+export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, errorDeviceIds, onSelect, heat, showCables, highlightCableId, onToggleExtend, showMountWall = true }: RackModelProps) {
   const c = rack.config
   const geo = mountGeo(c.mountInch ?? 19)
   const RAIL_X = geo.railX
@@ -422,7 +424,7 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
         ))}
 
       {/* Wand bei Wandmontage */}
-      {c.mounting === 'wall' && (
+      {c.mounting === 'wall' && showMountWall && (
         <mesh position={[0, 1.4, -D / 2 - 0.01]} receiveShadow>
           <planeGeometry args={[3, 2.8]} />
           <meshStandardMaterial color="#6d7179" roughness={0.95} />

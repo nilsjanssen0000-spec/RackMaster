@@ -930,6 +930,7 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
       <RackModel
         {...props}
         rack={rack}
+        showMountWall={false}
         selectedId={active ? props.selectedId : null}
         errorDeviceIds={active ? props.errorDeviceIds : new Set()}
         onSelect={active && !moveMode ? props.onSelect : (id) => { if (id && !moveMode) onActivate(rack.id) }}
