@@ -76,7 +76,7 @@ export function Reports() {
         <article className="card table-wrap report">
           <header className="report-head">
             <h2>{report.title}</h2>
-            <span className="muted small">RackMaster · erstellt am {createdAt}</span>
+            <span className="muted small">RackMASTER · erstellt am {createdAt}</span>
           </header>
           <ReportTable report={report} />
         </article>

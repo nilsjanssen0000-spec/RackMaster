@@ -1,4 +1,4 @@
-# RackMaster
+# RackMASTER
 
 Serverschrank-Konfigurator als Web-App. **Build. Configure. Visualize. Manage.**
 

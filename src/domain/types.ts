@@ -1,5 +1,5 @@
 /**
- * Zentrales Datenmodell von RackMaster.
+ * Zentrales Datenmodell von RackMASTER.
  * Alle Maße in Millimetern, Leistung in Watt, Gewicht in Kilogramm.
  */
 

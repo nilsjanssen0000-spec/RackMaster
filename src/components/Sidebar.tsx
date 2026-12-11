@@ -27,9 +27,9 @@ export function Sidebar({ current }: { current: ViewId }) {
   return (
     <nav className="sidebar" aria-label="Hauptmenü">
       <button type="button" className="brand" onClick={() => navigate('dashboard')} title="Zum Dashboard">
-        <span className="brand-mark" aria-hidden="true"><i /><i /><i /></span>
+        <img className="brand-mark" src="./icon.svg" alt="" aria-hidden="true" />
         <span>
-          <span className="brand-name">RackMaster</span>
+          <span className="brand-name">Rack<b>MASTER</b></span>
           <span className="brand-claim">Build. Configure. Visualize. Manage.</span>
         </span>
       </button>

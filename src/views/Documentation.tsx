@@ -236,7 +236,7 @@ function DocPaper({ rack, lookup, enabled, createdAt, company, author, onRemoveC
         </section>
       )}
 
-      <footer className="doc-footer">Erstellt mit RackMaster · {createdAt}{author ? ` · ${author}` : ''}</footer>
+      <footer className="doc-footer">Erstellt mit RackMASTER · {createdAt}{author ? ` · ${author}` : ''}</footer>
     </article>
   )
 }

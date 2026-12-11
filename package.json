@@ -38,7 +38,7 @@
   "main": "electron/main.cjs",
   "build": {
     "appId": "de.rackmaster.app",
-    "productName": "RackMaster",
+    "productName": "RackMASTER",
     "directories": {
       "output": "release"
     },

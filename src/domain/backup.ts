@@ -100,9 +100,9 @@ export function parseBackup(text: string): ParseResult {
   } catch {
     return { ok: false, reason: 'Die Datei ist kein gültiges JSON.' }
   }
-  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return { ok: false, reason: 'Das ist keine RackMaster-Sicherung.' }
+  if (!isObj(raw) || raw.format !== BACKUP_FORMAT) return { ok: false, reason: 'Das ist keine RackMASTER-Sicherung.' }
   if (!isNum(raw.version) || raw.version > BACKUP_VERSION) {
-    return { ok: false, reason: 'Die Sicherung stammt aus einer neueren RackMaster-Version.' }
+    return { ok: false, reason: 'Die Sicherung stammt aus einer neueren RackMASTER-Version.' }
   }
   if (!Array.isArray(raw.racks) || !Array.isArray(raw.customHardware)) return { ok: false, reason: 'Schränke oder Komponenten fehlen.' }
   for (const [i, r] of raw.racks.entries()) {

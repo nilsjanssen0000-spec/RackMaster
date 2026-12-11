@@ -1,5 +1,5 @@
 /* ==========================================================================
-   RackMaster Design-System
+   RackMASTER Design-System
    Ebenen: --bg (App) < --panel (Sidebar/Panels) < --card < --card-2 (Eingaben/Hover)
    ========================================================================== */
 :root {
@@ -71,9 +71,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .sidebar { background: linear-gradient(180deg, #0f1116, #0b0c10); border-right: 1px solid var(--line); padding: 16px 12px 14px; overflow-y: auto; display: flex; flex-direction: column; }
 .brand { display: flex; gap: 11px; align-items: center; padding: 6px 8px 18px; background: none; border: 0; cursor: pointer; text-align: left; }
 .brand > span:last-child { display: grid; }
-.brand-mark { width: 34px; height: 34px; border-radius: 10px; background: var(--accent-grad); display: grid; align-content: center; gap: 3px; padding: 0 8px; box-shadow: 0 6px 18px -6px rgba(91,124,250,.7), inset 0 1px 0 rgba(255,255,255,.3); flex: none; }
-.brand-mark i { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.9); }
-.brand-mark i:nth-child(2) { opacity: .7; } .brand-mark i:nth-child(3) { opacity: .45; }
+.brand-mark { width: 44px; height: 44px; margin: -5px -4px -5px -6px; flex: none; filter: drop-shadow(0 4px 10px rgba(255,42,58,.35)); }
+.brand-name b { color: #ff2a3a; font-weight: 800; letter-spacing: .02em; }
 .brand-name { font-weight: 700; font-size: 16.5px; letter-spacing: -.02em; }
 .brand-claim { font-size: 10px; color: var(--muted); letter-spacing: .01em; }
 .nav-groups { flex: 1; display: grid; gap: 10px; align-content: start; }
