@@ -49,7 +49,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 ::-webkit-scrollbar-thumb:hover { background-color: rgba(255,255,255,.16); }
 ::-webkit-scrollbar-track { background: transparent; }
 
-.app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; background: radial-gradient(1200px 600px at 70% -10%, rgba(91,124,250,.07), transparent 60%), var(--bg); }
+.app { position: relative; display: grid; grid-template-columns: var(--nav-w, 248px) minmax(0, 1fr); height: 100vh; background: radial-gradient(1200px 600px at 70% -10%, rgba(91,124,250,.07), transparent 60%), var(--bg); }
 .main-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .workspace { overflow: auto; min-width: 0; flex: 1; min-height: 0; }
 
@@ -191,7 +191,7 @@ input:disabled { opacity: .55; }
 .facts dd { margin: 3px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* Designer */
-.designer { display: grid; grid-template-columns: 312px 1fr 312px; height: calc(100vh - var(--topbar-h)); }
+.designer { position: relative; display: grid; grid-template-columns: var(--left-w, 312px) minmax(0, 1fr) var(--right-w, 312px); height: calc(100vh - var(--topbar-h)); }
 .panel { background: var(--panel); padding: 16px; overflow-y: auto; }
 .config-panel { border-right: 1px solid var(--line); }
 .side-panel { border-left: 1px solid var(--line); display: flex; flex-direction: column; }
@@ -311,7 +311,6 @@ input:disabled { opacity: .55; }
 .checklist { margin: 0; padding-left: 18px; display: grid; gap: 4px; color: #c4cad4; }
 
 @media (max-width: 1200px) {
-  .designer { grid-template-columns: 260px 1fr 260px; }
   .power-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 900px) {
@@ -321,6 +320,7 @@ input:disabled { opacity: .55; }
   .nav-item { white-space: nowrap; }
   .brand { padding-bottom: 10px; }
   .designer { grid-template-columns: 1fr; height: auto; }
+  .panel-resizer { display: none; }
   .viewport { height: 60vh; }
   .form-grid { grid-template-columns: 1fr 1fr; }
   .page { padding: 18px; }
@@ -635,3 +635,14 @@ textarea { resize: vertical; }
 .move-bar { position: absolute; left: 0; right: 0; margin-inline: auto; width: fit-content; bottom: 64px; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 8px 10px 8px 14px; border-radius: 12px; font-size: 12.5px; color: var(--muted); max-width: calc(100% - 32px); flex-wrap: wrap; animation: pop-in .25s var(--ease) both; }
 .move-bar b { color: var(--text); font-weight: 600; }
 .room-notice { position: absolute; left: 0; right: 0; margin-inline: auto; width: fit-content; top: 64px; z-index: 4; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; color: var(--text); animation: pop-in .25s var(--ease) both; pointer-events: none; }
+
+/* Verschiebbare Leisten */
+.panel-resizer { position: absolute; top: 0; bottom: 0; width: 9px; z-index: 20; cursor: col-resize; touch-action: none; }
+.app > .panel-resizer { left: calc(var(--nav-w, 248px) - 5px); }
+.designer > .panel-resizer.start { left: calc(var(--left-w, 312px) - 5px); }
+.designer > .panel-resizer.end { right: calc(var(--right-w, 312px) - 5px); }
+.panel-resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: transparent; transition: background .15s var(--ease), box-shadow .15s var(--ease); }
+.panel-resizer:hover::after, .panel-resizer:focus-visible::after, body.resizing .panel-resizer::after { background: var(--accent, #5b7cfa); box-shadow: 0 0 0 1px var(--accent, #5b7cfa); }
+.panel-resizer:focus-visible { outline: none; }
+body.resizing { cursor: col-resize; user-select: none; }
+body.resizing canvas { pointer-events: none; }

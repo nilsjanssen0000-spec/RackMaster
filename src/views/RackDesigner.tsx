@@ -1,3 +1,6 @@
+import type { CSSProperties } from 'react'
+import { PanelResizer } from '../components/PanelResizer'
+import { usePanelStore } from '../store/usePanelStore'
 import { Suspense, lazy, useMemo, useState } from 'react'
 import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
@@ -44,6 +47,7 @@ export function RackDesigner() {
   const setRackPlacement = useRackStore((s) => s.setRackPlacement)
   const createRack = useRackStore((s) => s.createRack)
   const [storageOpen, setStorageOpen] = useState(false)
+  const panelW = usePanelStore((s) => s.widths)
   const storageCount = useRackStore((s) => s.storage.length)
   const [showWalls, setShowWalls] = useState(true)
   const [tab, setTab] = useState<'config' | 'add'>('config')
@@ -75,7 +79,9 @@ export function RackDesigner() {
   const num = (v: string, min: number, max: number) => Math.min(max, Math.max(min, Number(v) || 0))
 
   return (
-    <section className="designer">
+    <section className="designer" style={{ '--left-w': `${panelW.left}px`, '--right-w': `${panelW.right}px` } as CSSProperties}>
+      <PanelResizer id="left" side="start" label="Konfigurationsleiste" />
+      <PanelResizer id="right" side="end" label="Belegungsleiste" />
       {/* Linke Spalte: Konfiguration */}
       <aside className="panel config-panel" aria-label="Schrankkonfiguration und Hardware">
         <div className="tabs" role="tablist">

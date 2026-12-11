@@ -1,10 +1,13 @@
+import type { CSSProperties } from 'react'
 import { useEffect, useState } from 'react'
 import { CommandPalette } from './components/CommandPalette'
+import { PanelResizer } from './components/PanelResizer'
 import { Sidebar } from './components/Sidebar'
 import { Topbar } from './components/Topbar'
 import { READONLY_REASON, isReadonly, useRackStore } from './store/useRackStore'
 import { NAV } from './lib/nav'
 import { useView } from './lib/router'
+import { usePanelStore } from './store/usePanelStore'
 import { CableManager } from './views/CableManager'
 import { CoolingManager } from './views/CoolingManager'
 import { Dashboard } from './views/Dashboard'
@@ -25,6 +28,7 @@ export default function App() {
   const readonly = useRackStore(isReadonly)
   const toast = useRackStore((s) => s.blockedAt !== null)
   const [palette, setPalette] = useState(false)
+  const navW = usePanelStore((s) => s.widths.nav)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette((v) => !v) }
@@ -33,8 +37,9 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
   return (
-    <div className="app">
+    <div className="app" style={{ '--nav-w': `${navW}px` } as CSSProperties}>
       <Sidebar current={view} />
+      <PanelResizer id="nav" side="start" label="Navigation" />
       <div className="main-col">
       <Topbar view={view} onSearch={() => setPalette(true)} />
       <main key={view} className={`workspace view-enter${readonly ? ' readonly' : ''}`}>
