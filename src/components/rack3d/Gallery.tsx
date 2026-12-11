@@ -1,4 +1,3 @@
-import { RoundedBox } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 
@@ -10,6 +9,8 @@ import * as THREE from 'three'
 
 import { DECK, GAL_Y, STAIR_W, STEPS, TREAD } from '../../domain/galleryLayout'
 import type { GalleryGeo } from '../../domain/galleryLayout'
+
+const TREAD_TONES = ['#8a6444', '#7d593b', '#94704e', '#836042']
 
 function useHerringboneTexture() {
   const tex = useMemo(() => {
@@ -150,9 +151,14 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
         const y = (i + 1) * rise
         return (
           <group key={i}>
-            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.035, z]} castShadow receiveShadow>
-              <boxGeometry args={[STAIR_W, 0.07, TREAD + 0.02]} />
-              <meshStandardMaterial color="#8a6444" roughness={0.5} />
+            {/* einzelne Eichenstufe mit Schattenfuge zur nächsten, leicht wechselnder Farbton, dunkle Vorderkante */}
+            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.04, z - 0.006]} castShadow receiveShadow>
+              <boxGeometry args={[STAIR_W, 0.08, TREAD - 0.022]} />
+              <meshStandardMaterial color={TREAD_TONES[i % TREAD_TONES.length]} roughness={0.55} />
+            </mesh>
+            <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.04, z + TREAD / 2 - 0.018]}>
+              <boxGeometry args={[STAIR_W + 0.002, 0.082, 0.006]} />
+              <meshStandardMaterial color="#4a3020" roughness={0.6} />
             </mesh>
             <mesh position={[(stair.x0 + stair.x1) / 2, y - 0.075, z + TREAD / 2 - 0.03]}>
               <boxGeometry args={[STAIR_W - 0.1, 0.008, 0.01]} />
@@ -179,10 +185,6 @@ export function Gallery({ geo }: { geo: GalleryGeo }) {
           </group>
         )
       })()}
-      {/* Teppich oben */}
-      <RoundedBox args={[3.2, 0.01, 2.2]} radius={0.004} position={[-5.9, GAL_Y + 0.008, z1 - 1.4]}>
-        <meshStandardMaterial color="#cfc6b8" roughness={1} />
-      </RoundedBox>
     </group>
   )
 }

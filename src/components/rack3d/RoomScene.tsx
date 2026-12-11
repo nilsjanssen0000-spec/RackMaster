@@ -515,15 +515,16 @@ function studioLayout(nd: number) {
   ]
   const lounge = { pos: [X1 - 3.0, 0, nd + 8.2] as [number, number, number], rot: -0.5 }
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
-  const island: [number, number, number] = [0.5, 0, nd + 7.0]
-  const storage: [number, number] = [3.6, zFront]
+  // Werkstatt oben auf der Galerie: Insel rechts, Regalwand links an der Rückwand (Ursprung am Galerieboden)
+  const island: [number, number, number] = [4.2, 0, zFront - 2.75]
+  const storage: [number, number] = [-5.0, zFront]
   return { zFront, desks, lounge, island, storage }
 }
 
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
 export type Rect2 = [number, number, number, number]
 function studioObstacles(nd: number): Rect2[] {
-  const { desks, lounge, island, storage } = studioLayout(nd)
+  const { desks, lounge } = studioLayout(nd)
   const out: Rect2[] = desks.map((d) => {
     // Tisch (Breite × 0,8 m) plus Stuhl davor (bis 1,1 m)
     const pts = [[-d.width / 2, -0.4], [d.width / 2, -0.4], [-d.width / 2, 1.1], [d.width / 2, 1.1]].map(([x, z]) => [
@@ -534,8 +535,6 @@ function studioObstacles(nd: number): Rect2[] {
   })
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
   out.push([-SIDEBOARD_W / 2 - 0.02, SIDEBOARD_W / 2 + 0.02, nd, nd + USM_DEPTH * SIDEBOARD_SCALE + 0.06])
-  out.push([island[0] - ISLAND.w / 2 - 0.1, island[0] + ISLAND.w / 2 + 0.1, island[2] - ISLAND.d / 2 - 0.95, island[2] + ISLAND.d / 2 + 0.95])
-  out.push([storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]])
   // Pflanze neben dem Treppenantritt
   out.push([X0 + 1.75, X0 + 2.25, nd + 5.75, nd + 6.25])
   return out
@@ -734,8 +733,6 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       <Plant position={[-5.2, 0, zFront - 0.5]} height={1.6} seed={12} />
       <Plant position={[-1.2, 0, zFront - 0.5]} height={1.3} seed={14} />
       {/* Server-Werkstatt: Regalwand mit Lagerboxen und 3D-Drucker unter der Galerie, Werkbank-Insel im Raum */}
-      <StorageWall position={[layout.storage[0], 0, zFront]} rotation={Math.PI} />
-      <WorkbenchIsland position={layout.island} />
 
       <Lounge position={layout.lounge.pos} rotation={layout.lounge.rot} />
       <Truss x={-2.2} z0={nd + 1} z1={gallery.g0 - 0.4} heads={6} />
@@ -743,9 +740,10 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       <Gallery geo={gallery} />
       {/* Möbel auf der Galerie */}
       <group position={[0, GAL_Y, 0]}>
-        <Lounge position={[-6.0, 0, zFront - 1.3]} rotation={Math.PI - 0.3} />
-        <Lounge position={[5.1, 0, zFront - 1.4]} rotation={Math.PI + 0.4} />
-        <Plant position={[-7.6, 0, zFront - 0.5]} height={1.5} seed={31} />
+        {/* Server-Werkstatt auf der Galerie: Werkbank-Insel und Regalwand mit 3D-Drucker */}
+        <WorkbenchIsland position={layout.island} ceiling={ROOM_H - GAL_Y} />
+        <StorageWall position={[layout.storage[0], 0, zFront]} rotation={Math.PI} />
+        <Plant position={[-8.2, 0, zFront - 0.5]} height={1.5} seed={31} />
         <Plant position={[-1.9, 0, zFront - 0.5]} height={1.2} seed={33} />
         <Plant position={[7.6, 0, zFront - 0.6]} height={1.6} seed={35} />
         {/* Bücherregal an der Rückwand */}
@@ -992,7 +990,14 @@ export function RoomScene({ room, walk = false, onOpenStorage, storageCount = 0,
     }
     return list
   }, [nd, gallery, sizes, places])
-  const upper = useMemo(() => galleryObstacles(gallery).upper, [gallery])
+  const upper = useMemo(() => {
+    const { island, storage } = studioLayout(nd)
+    return [
+      ...galleryObstacles(gallery).upper,
+      [island[0] - ISLAND.w / 2 - 0.1, island[0] + ISLAND.w / 2 + 0.1, island[2] - ISLAND.d / 2 - 0.95, island[2] + ISLAND.d / 2 + 0.95],
+      [storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]],
+    ] as Rect2[]
+  }, [gallery, nd])
 
   const grab = (id: string, point: THREE.Vector3) => {
     const p = places.get(id)

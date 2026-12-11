@@ -49,10 +49,8 @@ export function floorAt(g: GalleryGeo, x: number, z: number, current: number): n
 export function galleryObstacles(g: GalleryGeo): { ground: Rect[]; upper: Rect[] } {
   const ground: Rect[] = g.columns.map((x) => [x - 0.09, x + 0.09, g.g0 + 0.06, g.g0 + 0.24])
   const upper: Rect[] = [
-    // Sofa-Ecke, Bücherregal, Pflanzen
-    [-7.4, -4.6, g.z1 - 2.0, g.z1 - 0.2],
+    // Bücherregal an der Rückwand (Werkstattmöbel kommen aus dem Studio-Layout dazu)
     [-1.6, 1.6, g.z1 - 0.45, g.z1],
-    [3.0, 7.2, g.z1 - 2.4, g.z1 - 0.3],
   ]
   return { ground, upper }
 }

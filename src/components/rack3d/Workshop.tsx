@@ -282,13 +282,16 @@ function Trailing({ position, len = 0.9, seed = 1, m }: { position: [number, num
 }
 
 /** Werkbank-Insel nach Vorlage. Ursprung: Mitte am Boden, lange Seite entlang x. */
-export function WorkbenchIsland({ position }: { position: [number, number, number] }) {
+export function WorkbenchIsland({ position, ceiling = 6.4 }: { position: [number, number, number]; /** lichte Höhe über dem Boden der Insel */ ceiling?: number }) {
   const tex = useTextures()
   const m = useMaterials()
   const glow = useRedGlow()
   const { w, d, h } = ISLAND
   const topY = h
-  const shelfY = 3.0
+  // Ablage unter niedrigen Decken (Galerie) tiefer hängen, aber über der Lochwand
+  const shelfY = Math.max(topY + 1.3, Math.min(3.0, ceiling - 0.38))
+  const rodLen = ceiling - shelfY
+  const roomy = rodLen > 0.5
   return (
     <group position={position}>
       {/* Unterschränke mit Schubladen und roten LED-Griffleisten, beidseitig */}
@@ -503,20 +506,22 @@ export function WorkbenchIsland({ position }: { position: [number, number, numbe
           <boxGeometry args={[2.2, 0.02, 0.1]} />
         </mesh>
         {[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([sx, sz]) => (
-          <mesh key={`${sx}${sz}`} position={[sx * (w / 2 + 0.1), 1.7, sz * (d / 2 + 0.05)]} material={m.steel}>
-            <cylinderGeometry args={[0.012, 0.012, 3.4, 8]} />
+          <mesh key={`${sx}${sz}`} position={[sx * (w / 2 + 0.1), rodLen / 2, sz * (d / 2 + 0.05)]} material={m.steel}>
+            <cylinderGeometry args={[0.012, 0.012, rodLen, 8]} />
           </mesh>
         ))}
         {/* Boxen und Pflanzen obenauf */}
-        {[-1.3, -0.4, 1.4].map((x, i) => (
+        {roomy && [-1.3, -0.4, 1.4].map((x, i) => (
           <mesh key={x} position={[x, 0.17, (i % 2 ? -1 : 1) * 0.35]} material={m.box}>
             <boxGeometry args={[0.55, 0.26, 0.4]} />
           </mesh>
         ))}
-        <mesh position={[0.6, 0.2, -0.3]}>
-          <boxGeometry args={[0.36, 0.32, 0.36]} />
-          <meshStandardMaterial color="#0d0d0e" roughness={0.5} />
-        </mesh>
+        {roomy && (
+          <mesh position={[0.6, 0.2, -0.3]}>
+            <boxGeometry args={[0.36, 0.32, 0.36]} />
+            <meshStandardMaterial color="#0d0d0e" roughness={0.5} />
+          </mesh>
+        )}
         <Trailing position={[-1.75, 0.04, 0.95]} len={1.0} seed={1} m={m} />
         <Trailing position={[-0.75, 0.04, 0.98]} len={1.25} seed={2} m={m} />
         <Trailing position={[0.35, 0.04, 0.96]} len={0.9} seed={3} m={m} />
