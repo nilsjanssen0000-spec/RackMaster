@@ -521,9 +521,12 @@ function studioLayout(nd: number) {
   const lounge = { pos: [X1 - 3.0, 0, nd + 3.6] as [number, number, number], rot: -0.5 }
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
   // Werkstatt oben auf der Galerie: Insel rechts, Regalwand links an der Rückwand (Ursprung am Galerieboden)
-  const island: [number, number, number] = [4.2, 0, zFront - 2.75]
+  // Nils' Wunsch 2026-12-11: erste Insel weiter Richtung Glasfront, zweite Insel vorn an der Lamellenseite
+  const islands: [number, number, number][] = [[6.0, 0, zFront - 2.75], [-5.0, 0, zFront - 5.0]]
   const storage: [number, number] = [-5.0, zFront]
-  return { zFront, desks, lounge, island, storage }
+  // zweites USM-Sideboard mit Musikanlage oben an der Galeriebrüstung (Rücken zur Brüstung)
+  const upperHifi: [number, number] = [5.2, zFront - GAL_DEPTH + 0.06]
+  return { zFront, desks, lounge, islands, storage, upperHifi }
 }
 
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
@@ -754,7 +757,14 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       {/* Möbel auf der Galerie */}
       <group position={[0, GAL_Y, 0]}>
         {/* Server-Werkstatt auf der Galerie: Werkbank-Insel und Regalwand mit 3D-Drucker */}
-        <WorkbenchIsland position={layout.island} ceiling={ROOM_H - GAL_Y} />
+        {layout.islands.map((p, i) => <WorkbenchIsland key={i} position={p} ceiling={ROOM_H - GAL_Y} />)}
+        {/* zweite Musikanlage: USM-Sideboard mit Lautsprechern, Receiver und MacBook an der Brüstung */}
+        <group position={[layout.upperHifi[0], 0, layout.upperHifi[1]]}>
+          <group scale={SIDEBOARD_SCALE}>
+            <UsmSideboard />
+          </group>
+          <HifiSet sideW={SIDEBOARD_W} top={0.735 * SIDEBOARD_SCALE} depth={0.37 * SIDEBOARD_SCALE} />
+        </group>
         <StorageWall position={[layout.storage[0], 0, zFront]} rotation={Math.PI} />
         <Plant position={[-8.2, 0, zFront - 0.5]} height={1.5} seed={31} />
         <Plant position={[-1.9, 0, zFront - 0.5]} height={1.2} seed={33} />
@@ -1088,16 +1098,23 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
     return list
   }, [nd, gallery, sizes, places, geo, doorOpen])
   const upper = useMemo(() => {
-    const { island, storage } = studioLayout(nd)
+    const { islands, storage, upperHifi } = studioLayout(nd)
     // eng an den echten Möbeln: Arbeitsplatte (mit Überstand) und die drei Hocker einzeln, damit man direkt an den Tisch treten kann
-    const [ix, , iz] = island
-    const stool = (dx: number, dz: number): Rect2 => [ix + dx - 0.24, ix + dx + 0.24, iz + dz - 0.24, iz + dz + 0.24]
+    const islandRects = islands.flatMap(([ix, , iz]) => {
+      const stool = (dx: number, dz: number): Rect2 => [ix + dx - 0.24, ix + dx + 0.24, iz + dz - 0.24, iz + dz + 0.24]
+      return [
+        [ix - ISLAND.w / 2 - 0.06, ix + ISLAND.w / 2 + 0.06, iz - ISLAND.d / 2 - 0.08, iz + ISLAND.d / 2 + 0.08] as Rect2,
+        stool(-0.9, ISLAND.d / 2 + 0.55),
+        stool(0.95, ISLAND.d / 2 + 0.6),
+        stool(0.2, -ISLAND.d / 2 - 0.55),
+      ]
+    })
+    const [hx, hz] = upperHifi
+    const span = SIDEBOARD_W / 2 + 0.06 + SPEAKER.w + 0.02
     return [
       ...galleryObstacles(gallery).upper,
-      [ix - ISLAND.w / 2 - 0.06, ix + ISLAND.w / 2 + 0.06, iz - ISLAND.d / 2 - 0.08, iz + ISLAND.d / 2 + 0.08],
-      stool(-0.9, ISLAND.d / 2 + 0.55),
-      stool(0.95, ISLAND.d / 2 + 0.6),
-      stool(0.2, -ISLAND.d / 2 - 0.55),
+      ...islandRects,
+      [hx - span, hx + span, hz - 0.1, hz + Math.max(USM_DEPTH * SIDEBOARD_SCALE, 0.06 + SPEAKER.d) + 0.06],
       [storage[0] - SHELF_RUN.w / 2 - 0.05, storage[0] + SHELF_RUN.w / 2 + 0.05, storage[1] - SHELF_RUN.d - 0.12, storage[1]],
     ] as Rect2[]
   }, [gallery, nd])
