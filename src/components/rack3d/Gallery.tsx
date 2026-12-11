@@ -297,21 +297,38 @@ function Tread({ x, y, z, along, tone }: { x: number; y: number; z: number; alon
 }
 
 /** Glaswange mit Handlauf zwischen zwei Punkten (Höhe ist die Lauflinie) */
+/**
+ * Glasbrüstung entlang einer Treppenlinie: senkrechte Glasscheibe als Parallelogramm (Unterkante parallel
+ * zur Stufenlinie, 0,95 m hoch) und Handlauf genau darüber. from/to = Punkte auf Stufenhöhe.
+ */
 function GlassRail({ from, to }: { from: [number, number, number]; to: [number, number, number] }) {
+  const glass = useMemo(() => {
+    const lo = 0.06
+    const hi = 1.0
+    const g = new THREE.BufferGeometry()
+    const v = [
+      from[0], from[1] + lo, from[2], to[0], to[1] + lo, to[2], to[0], to[1] + hi, to[2],
+      from[0], from[1] + lo, from[2], to[0], to[1] + hi, to[2], from[0], from[1] + hi, from[2],
+    ]
+    g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3))
+    g.computeVertexNormals()
+    return g
+  }, [from, to])
+  useEffect(() => () => glass.dispose(), [glass])
+  // Handlauf: Box entlang der Linie, 1,02 m über den Stufen
   const dx = to[0] - from[0], dy = to[1] - from[1], dz = to[2] - from[2]
   const run = Math.hypot(dx, dz)
   const len = Math.hypot(run, dy)
   const yaw = Math.atan2(dx, dz)
   const pitch = -Math.atan2(dy, run)
-  const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + 0.55, (from[2] + to[2]) / 2]
+  const mid: [number, number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2 + 1.02, (from[2] + to[2]) / 2]
   return (
-    <group position={mid} rotation={[0, yaw, 0]}>
-      <group rotation={[pitch, 0, 0]}>
-        <mesh>
-          <boxGeometry args={[0.016, 0.95, len]} />
-          <meshPhysicalMaterial color="#c8d8e0" transparent opacity={0.16} roughness={0.04} depthWrite={false} />
-        </mesh>
-        <mesh position={[0, 0.5, 0]}>
+    <group>
+      <mesh geometry={glass} renderOrder={2}>
+        <meshPhysicalMaterial color="#c8d8e0" transparent opacity={0.16} roughness={0.04} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
+      <group position={mid} rotation={[0, yaw, 0]}>
+        <mesh rotation={[pitch, 0, 0]}>
           <boxGeometry args={[0.06, 0.045, len]} />
           <meshStandardMaterial color="#141415" metalness={0.7} roughness={0.3} />
         </mesh>

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { RoomGeometry } from '../../domain/roomLayout'
 import { DOOR_W, SERVER_H, WALL_GAP } from '../../domain/roomLayout'
@@ -67,7 +67,7 @@ function useTileTexture(perforated: boolean, repeat: [number, number]) {
 }
 
 /** Inhalt des Statusmonitors (neu gezeichnet, wenn sich eine Kennzahl ändert) */
-function drawStatus(st: ServerRoomStatus, doorOpen: boolean): HTMLCanvasElement {
+function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = 1600
   canvas.height = 600
@@ -97,6 +97,15 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean): HTMLCanvasElement 
   g.font = '700 64px system-ui, -apple-system, sans-serif'
   g.fillStyle = '#f2f5fa'
   g.fillText(label, 132, 182)
+  // Uhrzeit und Datum rechts (Nils' Wunsch 2026-12-11)
+  g.textAlign = 'right'
+  g.font = '700 92px system-ui, -apple-system, sans-serif'
+  g.fillStyle = '#f2f5fa'
+  g.fillText(now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }), W - 70, 196)
+  g.font = '500 30px system-ui, -apple-system, sans-serif'
+  g.fillStyle = '#8fa3bf'
+  g.fillText(now.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' }), W - 300, 190)
+  g.textAlign = 'left'
   const tiles: [string, string, number | null][] = [
     ['Schränke', `${st.racks} / ${st.slots}`, st.slots ? st.racks / st.slots : null],
     ['Höheneinheiten', `${st.usedU} / ${st.totalU} HE`, st.totalU ? st.usedU / st.totalU : null],
@@ -129,10 +138,21 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean): HTMLCanvasElement 
   return canvas
 }
 
+/** aktuelle Zeit, minutengenau (für die Uhr auf dem Statusmonitor) */
+function useMinute() {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 60000))
+  useEffect(() => {
+    const id = setInterval(() => setNow(Math.floor(Date.now() / 60000)), 5000)
+    return () => clearInterval(id)
+  }, [])
+  return now
+}
+
 function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean) {
   const key = JSON.stringify(st)
+  const minute = useMinute()
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(drawStatus(JSON.parse(key) as ServerRoomStatus, doorOpen))
+    const t = new THREE.CanvasTexture(drawStatus(JSON.parse(key) as ServerRoomStatus, doorOpen, new Date(minute * 60000)))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     // die Innenseite des Zylinders wird von hinten gesehen: Bild horizontal spiegeln
@@ -140,10 +160,13 @@ function useStatusTexture(st: ServerRoomStatus, doorOpen: boolean) {
     t.repeat.x = -1
     t.offset.x = 1
     return t
-  }, [key, doorOpen])
+  }, [key, doorOpen, minute])
   useEffect(() => () => tex.dispose(), [tex])
   return tex
 }
+
+/** Drehung des Monitors Richtung Tür (rad) */
+const TURN = 0.4
 
 /** Curved-Monitor (1800R) mit Wandarm. Ursprung = Wandpunkt, Bildschirm zeigt nach +z */
 function CurvedMonitor({ position, st, doorOpen }: { position: [number, number, number]; st: ServerRoomStatus; doorOpen: boolean }) {
@@ -158,6 +181,9 @@ function CurvedMonitor({ position, st, doorOpen }: { position: [number, number, 
       {/* Wandarm: Platte, Arm, Gelenk */}
       <B p={[0, 0, 0.012]} s={[0.16, 0.22, 0.024]} c="#1a1b1e" m={0.6} r={0.35} />
       <B p={[0, 0, 0.1]} s={[0.05, 0.05, 0.16]} c="#1a1b1e" m={0.6} r={0.35} />
+      {/* Bildschirm am Gelenk etwas zur Glastür gedreht (Nils' Wunsch 2026-12-11) */}
+      <group position={[0, 0, 0.17]} rotation={[0, TURN, 0]}>
+      <group position={[0, 0, -0.17]}>
       <B p={[0, 0, zScreen - 0.04]} s={[0.22, 0.16, 0.03]} c="#1a1b1e" m={0.6} r={0.35} />
       {/* Gehäuse (Rückseite) und Bildfläche: Zylindersegment, hohl zur Betrachterseite */}
       <mesh position={[0, 0, zScreen + R]}>
@@ -168,6 +194,8 @@ function CurvedMonitor({ position, st, doorOpen }: { position: [number, number, 
         <cylinderGeometry args={[R, R, h, 64, 1, true, Math.PI - th / 2, th]} />
         <meshBasicMaterial map={tex} side={THREE.BackSide} toneMapped={false} />
       </mesh>
+      </group>
+      </group>
     </group>
   )
 }

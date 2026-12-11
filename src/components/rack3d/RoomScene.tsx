@@ -15,6 +15,8 @@ import { RackModel } from './RackModel'
 import { rackDimensions } from './geometry'
 import { PlantWall, USM_DEPTH_DEEP, USM_ELEMENT_W, UsmSideboard } from './StudioFurniture'
 import { HifiSet } from './HifiSet'
+import { Bonsai, DeskDivider, GamingPc, HeadphoneStand, MacroPad, PendantBar, PenCup, Rug } from './Office'
+import { useRedWaveScreen } from './officeScreens'
 import { SPEAKER } from './hifiSize'
 import { Gallery } from './Gallery'
 import { GAL_DEPTH, GAL_Y, PODIUM_H, PODIUM_STEPS, PODIUM_TREAD, floorAt, galleryGeometry, galleryObstacles } from '../../domain/galleryLayout'
@@ -69,50 +71,6 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
 /** Pflanzenbild (Moos und Blüten) für die Stirnwand */
 
 /** Bildschirminhalte: Farbverlauf, Code-Editor, Diagramm */
-function useScreenTextures() {
-  return useMemo(() => {
-    const wave = canvasTex(512, 300, (g) => {
-      const bg = g.createLinearGradient(0, 0, 512, 300)
-      bg.addColorStop(0, '#1b1446'); bg.addColorStop(0.5, '#6b2fa8'); bg.addColorStop(1, '#ff7a4d')
-      g.fillStyle = bg; g.fillRect(0, 0, 512, 300)
-      for (let k = 0; k < 5; k++) {
-        g.fillStyle = `rgba(255,${120 + k * 25},${180 - k * 20},${0.18 + k * 0.05})`
-        g.beginPath(); g.moveTo(0, 300)
-        for (let x = 0; x <= 512; x += 8) g.lineTo(x, 150 + k * 22 + Math.sin(x * 0.012 + k) * 40)
-        g.lineTo(512, 300); g.fill()
-      }
-    })
-    const code = canvasTex(512, 300, (g) => {
-      g.fillStyle = '#14161c'; g.fillRect(0, 0, 512, 300)
-      g.fillStyle = '#1d2029'; g.fillRect(0, 0, 90, 300)
-      const rnd = seeded(5)
-      const cols = ['#c678dd', '#61afef', '#98c379', '#e5c07b', '#e06c75', '#abb2bf']
-      for (let y = 12; y < 290; y += 11) {
-        let x = 100 + Math.floor(rnd() * 4) * 14
-        const n = 2 + Math.floor(rnd() * 5)
-        for (let k = 0; k < n; k++) {
-          const w = 14 + rnd() * 60
-          g.fillStyle = cols[Math.floor(rnd() * cols.length)]
-          g.fillRect(x, y, w, 5)
-          x += w + 6
-        }
-        g.fillStyle = '#3a3f4b'; g.fillRect(12, y, 40 + rnd() * 30, 4)
-      }
-    })
-    const chart = canvasTex(512, 300, (g) => {
-      g.fillStyle = '#0f1218'; g.fillRect(0, 0, 512, 300)
-      g.strokeStyle = '#232a36'
-      for (let y = 40; y < 300; y += 40) { g.beginPath(); g.moveTo(20, y); g.lineTo(492, y); g.stroke() }
-      const line = (col: string, ph: number) => {
-        g.strokeStyle = col; g.lineWidth = 3; g.beginPath()
-        for (let x = 20; x <= 492; x += 6) g.lineTo(x, 170 + Math.sin(x * 0.02 + ph) * 50 + Math.sin(x * 0.07 + ph) * 15)
-        g.stroke()
-      }
-      line('#5b7cfa', 0); line('#34c37a', 2); line('#ff7a59', 4)
-    })
-    return { wave, code, chart }
-  }, [])
-}
 
 /** Eichendielen, rustikal, graubraun (lange Dielen in z-Richtung); eine Kachel = 4 × 4 m */
 function useOakFloorTexture(size: [number, number]) {
@@ -279,34 +237,49 @@ function Monitor({ position, rotation = 0, screen, w = 0.62, h = 0.36, stand = t
   )
 }
 
-/** Bürostuhl mit Netzrücken und Fünfsternfuß; Sitzfläche zeigt nach +z */
+/** Ergonomischer Bürostuhl: Netzrücken mit Lordosenstütze, Kopfstütze, 3D-Armlehnen, Fünfsternfuß; Sitzfläche zeigt nach +z */
 function Chair({ position, rotation = 0 }: { position: [number, number, number]; rotation?: number }) {
+  const frame = '#141518'
+  const mesh = '#1d1f23'
   return (
     <group position={position} rotation={[0, rotation, 0]}>
       {Array.from({ length: 5 }, (_, i) => (
         <group key={i} rotation={[0, (i / 5) * Math.PI * 2, 0]}>
-          <Box position={[0.16, 0.06, 0]} size={[0.32, 0.03, 0.04]} color="#1b1c1f" metalness={0.5} roughness={0.4} />
-          <mesh position={[0.31, 0.03, 0]}>
+          <Box position={[0.17, 0.07, 0]} size={[0.34, 0.03, 0.045]} color={frame} metalness={0.5} roughness={0.4} />
+          <mesh position={[0.33, 0.03, 0]}>
             <sphereGeometry args={[0.03, 10, 8]} />
-            <meshStandardMaterial color="#111" />
+            <meshStandardMaterial color="#0c0c0d" />
           </mesh>
         </group>
       ))}
-      <mesh position={[0, 0.27, 0]}>
-        <cylinderGeometry args={[0.025, 0.025, 0.4, 12]} />
+      <mesh position={[0, 0.28, 0]}>
+        <cylinderGeometry args={[0.025, 0.03, 0.42, 12]} />
         <meshStandardMaterial color="#9aa1ab" metalness={0.9} roughness={0.2} />
       </mesh>
-      <RoundedBox args={[0.52, 0.08, 0.5]} radius={0.03} position={[0, 0.5, 0]} castShadow>
-        <meshStandardMaterial color="#1e1f22" roughness={0.8} />
+      <RoundedBox args={[0.52, 0.08, 0.5]} radius={0.03} position={[0, 0.52, 0.02]} castShadow>
+        <meshStandardMaterial color={mesh} roughness={0.85} />
       </RoundedBox>
-      <RoundedBox args={[0.48, 0.62, 0.05]} radius={0.03} position={[0, 0.9, -0.26]} rotation={[-0.12, 0, 0]} castShadow>
-        <meshStandardMaterial color="#2a2c30" roughness={0.9} />
-      </RoundedBox>
-      <Box position={[0, 1.27, -0.3]} size={[0.3, 0.12, 0.05]} color="#1e1f22" />
+      {/* Rückenlehne: Rahmen mit Netz und Lordosenstütze */}
+      <group position={[0, 0.95, -0.25]} rotation={[-0.14, 0, 0]}>
+        <RoundedBox args={[0.5, 0.66, 0.04]} radius={0.04} castShadow>
+          <meshStandardMaterial color={frame} roughness={0.6} />
+        </RoundedBox>
+        <mesh position={[0, 0, 0.022]}>
+          <planeGeometry args={[0.42, 0.58]} />
+          <meshStandardMaterial color="#25272c" roughness={0.95} />
+        </mesh>
+        <Box position={[0, -0.16, 0.04]} size={[0.36, 0.08, 0.03]} color={frame} />
+        <RoundedBox args={[0.3, 0.13, 0.05]} radius={0.025} position={[0, 0.44, 0.02]} castShadow>
+          <meshStandardMaterial color={frame} roughness={0.6} />
+        </RoundedBox>
+        <Box position={[0, 0.36, -0.01]} size={[0.05, 0.12, 0.03]} color={frame} />
+      </group>
       {[-1, 1].map((s) => (
         <group key={s}>
-          <Box position={[s * 0.27, 0.64, 0]} size={[0.03, 0.2, 0.03]} color="#1b1c1f" />
-          <Box position={[s * 0.27, 0.75, 0.02]} size={[0.07, 0.03, 0.26]} color="#1b1c1f" />
+          <Box position={[s * 0.28, 0.66, 0]} size={[0.035, 0.22, 0.035]} color={frame} metalness={0.4} />
+          <RoundedBox args={[0.08, 0.035, 0.27]} radius={0.015} position={[s * 0.28, 0.78, 0.03]}>
+            <meshStandardMaterial color={frame} roughness={0.6} />
+          </RoundedBox>
         </group>
       ))}
     </group>
@@ -314,19 +287,23 @@ function Chair({ position, rotation = 0 }: { position: [number, number, number];
 }
 
 /** Schreibtisch mit Schubladencontainern, LED-Unterleuchte und Arbeitsplatz; Vorderseite nach +z */
-function Desk({ position, rotation = 0, screens, seed = 1, width = 2.6 }: { position: [number, number, number]; rotation?: number; screens: THREE.Texture[]; seed?: number; width?: number }) {
+function Desk({ position, rotation = 0, screens, seed = 1, width = 2.6, dark = false, laptop = true, pedestals = [-1, 1] }: { position: [number, number, number]; rotation?: number; screens: THREE.Texture[]; seed?: number; width?: number; /** schwarz mit roter LED (Büro-Vorlage) statt Nussbaum */ dark?: boolean; laptop?: boolean; pedestals?: number[] }) {
   const top = 0.76
+  const topColor = dark ? '#141416' : WALNUT
+  const body = dark ? '#0e0e10' : '#1f1b18'
+  const led = dark ? RED : WARM
   return (
     <group position={position} rotation={[0, rotation, 0]}>
-      <Box position={[0, top - 0.025, 0]} size={[width, 0.05, 0.8]} color={WALNUT} roughness={0.45} />
-      {[-1, 1].map((s) => (
+      <Box position={[0, top - 0.025, 0]} size={[width, 0.05, 0.8]} color={topColor} roughness={dark ? 0.35 : 0.45} metalness={dark ? 0.2 : 0} />
+      {pedestals.map((s) => (
         <group key={s}>
-          <Box position={[s * (width / 2 - 0.3), (top - 0.05) / 2 + 0.04, 0]} size={[0.56, top - 0.13, 0.74]} color="#1f1b18" roughness={0.5} />
-          {[0.18, 0.4, 0.6].map((y) => <Box key={y} position={[s * (width / 2 - 0.3), y, 0.372]} size={[0.5, 0.005, 0.005]} color="#5a4a3d" />)}
-          <Strip position={[s * (width / 2 - 0.3), 0.025, 0.36]} size={[0.56, 0.01, 0.01]} intensity={2.5} />
+          <Box position={[s * (width / 2 - 0.3), (top - 0.05) / 2 + 0.04, 0]} size={[0.56, top - 0.13, 0.74]} color={body} roughness={0.5} />
+          {[0.18, 0.4, 0.6].map((y) => <Box key={y} position={[s * (width / 2 - 0.3), y, 0.372]} size={[0.5, 0.005, 0.005]} color={dark ? '#2a2b2f' : '#5a4a3d'} />)}
+          <Strip position={[s * (width / 2 - 0.3), 0.025, 0.36]} size={[0.56, 0.01, 0.01]} color={led} intensity={dark ? 4 : 2.5} />
+          {dark && <Strip position={[s * (width / 2 - 0.3), top - 0.11, 0.372]} size={[0.5, 0.008, 0.008]} color={RED} intensity={4} />}
         </group>
       ))}
-      <Strip position={[0, top - 0.055, 0.39]} size={[width - 0.04, 0.008, 0.008]} intensity={2.2} />
+      <Strip position={[0, top - 0.055, 0.39]} size={[width - 0.04, 0.008, 0.008]} color={led} intensity={dark ? 3.5 : 2.2} />
       {/* zentrale Tisch-Monitorhalterung: Klemme, Säule, Querträger und je ein Arm pro Monitor */}
       {(() => {
         const n = screens.length
@@ -354,16 +331,19 @@ function Desk({ position, rotation = 0, screens, seed = 1, width = 2.6 }: { posi
         return <Monitor key={i} position={[x, top + 0.21, -0.12]} rotation={-x * 0.25} screen={t} stand={false} />
       })}
       {/* Tastatur, Maus, Lautsprecher, Laptop */}
-      <Box position={[0, top + 0.01, 0.17]} size={[0.44, 0.02, 0.14]} color="#d9dadc" roughness={0.6} />
-      <Box position={[0.33, top + 0.012, 0.18]} size={[0.06, 0.024, 0.1]} color="#d9dadc" />
-      {[-1, 1].map((s) => <Box key={s} position={[s * (screens.length * 0.33 + 0.12), top + 0.15, -0.15]} size={[0.14, 0.3, 0.18]} color="#151617" />)}
-      <group position={[width / 2 - 0.32, top, 0.14]} rotation={[0, -0.3, 0]}>
-        <Box position={[0, 0.008, 0]} size={[0.32, 0.015, 0.22]} color="#b9bcc1" metalness={0.7} roughness={0.3} />
-        <mesh position={[0, 0.11, -0.11]} rotation={[-0.25, 0, 0]}>
-          <planeGeometry args={[0.31, 0.2]} />
-          <meshStandardMaterial map={screens[seed % screens.length]} emissiveMap={screens[seed % screens.length]} emissive="#fff" emissiveIntensity={0.8} toneMapped={false} />
-        </mesh>
-      </group>
+      {dark && <Box position={[0, top + 0.002, 0.16]} size={[0.9, 0.004, 0.34]} color="#1b1c1f" roughness={0.95} />}
+      <Box position={[0, top + 0.01, 0.17]} size={[0.44, 0.02, 0.14]} color={dark ? '#1a1b1e' : '#d9dadc'} roughness={0.6} />
+      <Box position={[0.33, top + 0.012, 0.18]} size={[0.06, 0.024, 0.1]} color={dark ? '#1a1b1e' : '#d9dadc'} />
+      {!dark && [-1, 1].map((s) => <Box key={s} position={[s * (screens.length * 0.33 + 0.12), top + 0.15, -0.15]} size={[0.14, 0.3, 0.18]} color="#151617" />)}
+      {laptop && (
+        <group position={[width / 2 - 0.32, top, 0.14]} rotation={[0, -0.3, 0]}>
+          <Box position={[0, 0.008, 0]} size={[0.32, 0.015, 0.22]} color="#b9bcc1" metalness={0.7} roughness={0.3} />
+          <mesh position={[0, 0.11, -0.11]} rotation={[-0.25, 0, 0]}>
+            <planeGeometry args={[0.31, 0.2]} />
+            <meshStandardMaterial map={screens[seed % screens.length]} emissiveMap={screens[seed % screens.length]} emissive="#fff" emissiveIntensity={0.8} toneMapped={false} />
+          </mesh>
+        </group>
+      )}
       <Chair position={[0.1, 0, 0.75]} rotation={Math.PI + 0.25} />
     </group>
   )
@@ -510,13 +490,19 @@ const SIDEBOARD_W = 3 * USM_ELEMENT_W * SIDEBOARD_SCALE
 /** Pflanzen an der Rückwand zwischen den Arbeitsplätzen */
 const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 6.4]
 
-interface DeskPlace { pos: [number, number, number]; rot: number; width: number }
+interface DeskPlace { pos: [number, number, number]; rot: number; width: number; kind: 'bench' | 'master' }
 
 /** Möblierung abhängig von der Nischentiefe (auch für die Kollision im Laufmodus) */
 function studioLayout(nd: number) {
   const zFront = nd + ROOM_LEN
   // Büro mit drei Arbeitsplätzen auf dem Holzpodest unter der Galerie, an der Rückwand
-  const desks: DeskPlace[] = [-6.2, -1.2, 3.8].map((x) => ({ pos: [x, PODIUM_H, zFront - 0.55] as [number, number, number], rot: Math.PI, width: 2.8 }))
+  // Büro (Nils' Wunsch 2026-12-11): zwei gegenüberliegende Arbeitsplätze als Doppeltisch im Raum, dazu ein Master-Arbeitsplatz an der Rückwand
+  const bench = { x: -4.2, z: zFront - 3.0 }
+  const desks: DeskPlace[] = [
+    { pos: [bench.x, PODIUM_H, bench.z + 0.4], rot: 0, width: 2.6, kind: 'bench' },
+    { pos: [bench.x, PODIUM_H, bench.z - 0.4], rot: Math.PI, width: 2.6, kind: 'bench' },
+    { pos: [3.9, PODIUM_H, zFront - 0.55], rot: Math.PI, width: 3.6, kind: 'master' },
+  ]
   // Lounge vor dem Podest an der Glasfront
   const lounge = { pos: [X1 - 3.0, 0, nd + 3.6] as [number, number, number], rot: -0.5 }
   // Werkbank-Insel zwischen den Traversen, Regalwand rechts unter der Galerie
@@ -526,7 +512,7 @@ function studioLayout(nd: number) {
   const storage: [number, number] = [-5.0, zFront]
   // zweites USM-Sideboard mit Musikanlage oben an der Galeriebrüstung (Rücken zur Brüstung)
   const upperHifi: [number, number] = [5.2, zFront - GAL_DEPTH + 0.06]
-  return { zFront, desks, lounge, islands, storage, upperHifi }
+  return { zFront, desks, bench, lounge, islands, storage, upperHifi }
 }
 
 /** Hindernisse als achsparallele Rechtecke in der Ebene: [xMin, xMax, zMin, zMax] */
@@ -591,7 +577,7 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
   const layout = studioLayout(nd)
   const floorSize = useMemo(() => [X1 - X0, nd + ROOM_LEN] as [number, number], [nd])
   const oak = useOakFloorTexture(floorSize)
-  const screens = useScreenTextures()
+  const redWave = [useRedWaveScreen(0), useRedWaveScreen(1.3), useRedWaveScreen(2.6)]
   const wallTex = useNoiseTexture(WALL, 0.025, 4)
   const zFront = layout.zFront
   const zMid = (nd + zFront) / 2
@@ -722,31 +708,53 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
       <Strip position={[0, 0.04, zFront - 0.012]} size={[X1 - X0, 0.02, 0.01]} intensity={3} />
       <Box position={[0, ROOM_H - 0.12, zFront - 0.3]} size={[X1 - X0, 0.24, 0.6]} color={CEIL} />
       <Strip position={[0, ROOM_H - 0.245, zFront - 0.6]} size={[X1 - X0, 0.012, 0.012]} color={RED} intensity={5} />
-      {/* Büro auf dem Podest: drei Arbeitsplätze mit Teppich und Wandboard */}
-      {layout.desks.map((d, i) => {
-        const x = d.pos[0]
-        const sets = [[screens.chart, screens.code, screens.wave], [screens.wave, screens.code], [screens.code, screens.chart, screens.wave]]
+      {/* Büro auf dem Podest: Doppelarbeitsplatz (gegenüber) und Master-Arbeitsplatz */}
+      {layout.desks.map((d, i) => (
+        <Desk key={i} position={d.pos} rotation={d.rot} screens={d.kind === 'master' ? [redWave[0], redWave[1], redWave[2]] : i ? [redWave[2], redWave[0], redWave[1]] : [redWave[1], redWave[2], redWave[0]]} seed={i + 1} width={d.width} dark laptop={false} />
+      ))}
+      {/* Doppelarbeitsplatz: Trennwand, Stiftebecher, Kopfhörer, Hängeleuchte */}
+      <DeskDivider position={[layout.bench.x, PODIUM_H + 0.76, layout.bench.z]} length={2.5} />
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <PenCup position={[layout.bench.x - s * 0.95, PODIUM_H + 0.76, layout.bench.z + s * 0.55]} />
+          <HeadphoneStand position={[layout.bench.x + s * 1.1, PODIUM_H + 0.76, layout.bench.z + s * 0.25]} />
+        </group>
+      ))}
+      <PendantBar position={[layout.bench.x, 2.75, layout.bench.z]} length={2.2} drop={GAL_Y - 0.28 - 2.75} />
+      {/* Master-Arbeitsplatz: Gaming-PC, Bonsai, Kopfhörer, Makro-Tastenfeld, Teppich, Hängeleuchte */}
+      {(() => {
+        const m = layout.desks.find((d) => d.kind === 'master')!
+        const [mx, my, mz] = m.pos
+        const top = my + 0.76
+        // Tisch steht mit der Rückseite zur Wand (rot = π): seine Vorderseite zeigt nach -z
         return (
-          <group key={i}>
-            <Desk position={d.pos} rotation={d.rot} screens={sets[i % 3]} seed={i + 1} width={d.width} />
-            <mesh position={[x, PODIUM_H + 0.006, zFront - 1.6]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-              <planeGeometry args={[3.2, 2.2]} />
-              <meshStandardMaterial color="#3a3835" roughness={1} />
-            </mesh>
-            {[2.15, 2.8].map((y) => (
-              <group key={y}>
-                <Box position={[x, y, zFront - 0.17]} size={[2.4, 0.04, 0.3]} color={WALNUT} />
-                <Strip position={[x, y - 0.025, zFront - 0.25]} size={[2.35, 0.006, 0.01]} intensity={3} />
-                <mesh position={[x - 0.8 + (y - 2.15) * 2.2 + i * 0.1, y + 0.14, zFront - 0.17]}>
-                  <cylinderGeometry args={[0.06, 0.08, 0.24, 20]} />
-                  <meshStandardMaterial color="#d8d2c8" roughness={0.4} />
-                </mesh>
-                <Box position={[x + 0.8, y + 0.1, zFront - 0.17]} size={[0.3, 0.16, 0.2]} color="#2a2522" />
-              </group>
-            ))}
+          <group>
+            <Rug position={[mx, my, mz - 1.25]} size={[3.4, 2.0]} />
+            <GamingPc position={[mx - m.width / 2 + 0.3, top, mz + 0.02]} rotation={Math.PI} />
+            <Bonsai position={[mx + m.width / 2 - 0.35, top, mz - 0.05]} />
+            <HeadphoneStand position={[mx - m.width / 2 + 0.75, top, mz - 0.15]} />
+            <MacroPad position={[mx + 0.75, top, mz - 0.2]} rotation={Math.PI} />
+            <PenCup position={[mx + 1.0, top, mz + 0.05]} />
+            <PendantBar position={[mx, 2.7, mz - 0.1]} length={2.6} drop={GAL_Y - 0.28 - 2.7} />
           </group>
         )
-      })}
+      })()}
+      {/* Wandboards hinter beiden Arbeitsbereichen */}
+      {[layout.bench.x, layout.desks[2].pos[0]].map((x, i) => (
+        <group key={x}>
+          {[2.15, 2.8].map((y) => (
+            <group key={y}>
+              <Box position={[x, y, zFront - 0.17]} size={[2.4, 0.04, 0.3]} color="#141416" />
+              <Strip position={[x, y - 0.025, zFront - 0.25]} size={[2.35, 0.006, 0.01]} color={RED} intensity={4} />
+              <mesh position={[x - 0.8 + (y - 2.15) * 2.2 + i * 0.1, y + 0.14, zFront - 0.17]}>
+                <cylinderGeometry args={[0.06, 0.08, 0.24, 20]} />
+                <meshStandardMaterial color="#d8d2c8" roughness={0.4} />
+              </mesh>
+              {[0, 1, 2, 3].map((k) => <Box key={k} position={[x + 0.55 + k * 0.08, y + 0.15, zFront - 0.17]} size={[0.06, 0.26, 0.22]} color="#1c1c1f" />)}
+            </group>
+          ))}
+        </group>
+      ))}
       {BACK_PLANTS_X.map((x, i) => <Plant key={x} position={[x, PODIUM_H, zFront - 0.5]} height={1.3 + (i % 2) * 0.3} seed={12 + i * 2} />)}
       {/* Server-Werkstatt: Regalwand mit Lagerboxen und 3D-Drucker unter der Galerie, Werkbank-Insel im Raum */}
 
