@@ -143,7 +143,7 @@ function drawStatus(st: ServerRoomStatus, doorOpen: boolean, now: Date, title: s
     if (frac !== null) {
       g.fillStyle = 'rgba(255,255,255,0.1)'
       g.fillRect(x + 24, y + 180, tw - 48, 10)
-      g.fillStyle = frac > 1 ? '#ff4d5e' : frac > 0.8 ? '#ffb340' : '#5b7cfa'
+      g.fillStyle = frac > 1 ? '#ffb340' : frac > 0.8 ? '#ffd27a' : '#e5323f'
       g.fillRect(x + 24, y + 180, (tw - 48) * Math.min(1, frac), 10)
     }
   })

@@ -1084,7 +1084,7 @@ function PlacedRack({ rack, place, active, moveMode, dragging, onGrab, onActivat
       {(active || dragging) && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.006 - dropY, 0]}>
           <ringGeometry args={[Math.max(W, D) * 0.62, Math.max(W, D) * 0.62 + 0.025, 48]} />
-          <meshBasicMaterial color={dragging ? '#ff2a3a' : '#5b7cfa'} transparent opacity={0.85} toneMapped={false} />
+          <meshBasicMaterial color={dragging ? '#ffffff' : '#e5323f'} transparent opacity={0.85} toneMapped={false} />
         </mesh>
       )}
     </group>
