@@ -93,3 +93,27 @@ describe('In den Speicherraum', () => {
     expect(nextStorageIndex([...list, { id: 's4', placement: { mode: 'slot' as const, niche: 2 as const, index: 4 } }], 'x')).toBeNull()
   })
 })
+
+import { dropStoragePlacement, storageSlotPlacement } from './roomLayout'
+describe('Verschieben im Speicherraum (Fehler 2026-12-12)', () => {
+  const g = roomGeometry(racks, undefined, { zWall: 17, y: 3.8, height: 2.6 })
+  const st = g.storage!
+  const size = racks[0]
+  it('bleibt im Speicherraum und rastet auf dem nächsten freien Platz ein', () => {
+    const own = storageSlotPlacement(st, 0, size)
+    const target = storageSlotPlacement(st, 3, size)
+    const p = dropStoragePlacement('a', { x: target.x + 0.1, z: target.z }, size, st, [{ id: 'a', p: own }])
+    expect(p).toEqual({ mode: 'slot', niche: 2, index: 3 })
+  })
+  it('überspringt belegte Plätze', () => {
+    const own = storageSlotPlacement(st, 0, size)
+    const other = storageSlotPlacement(st, 3, size)
+    const p = dropStoragePlacement('a', { x: other.x, z: other.z }, size, st, [{ id: 'a', p: own }, { id: 'b', p: other }])
+    expect(p.mode === 'slot' && p.niche === 2 && p.index !== 3).toBe(true)
+  })
+  it('auch weit weg losgelassen kommt kein Speicherraum-Schrank nach unten', () => {
+    const own = storageSlotPlacement(st, 2, size)
+    const p = dropStoragePlacement('a', { x: -8, z: 3 }, size, st, [{ id: 'a', p: own }])
+    expect(p.mode === 'slot' && p.niche === 2).toBe(true)
+  })
+})

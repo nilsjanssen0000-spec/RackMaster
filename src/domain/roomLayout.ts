@@ -257,3 +257,28 @@ export function nextStorageIndex(racks: Pick<Rack, 'id' | 'placement'>[], rackId
   for (let i = 0; i < STORAGE_SLOTS; i++) if (!busy.has(i)) return i
   return null
 }
+
+/**
+ * Loslassen eines Schranks aus dem Speicherraum im Verschiebe-Modus: er bleibt im Speicherraum und rastet auf
+ * dem nächsten freien Stellplatz ein (Fehler 2026-12-12: vorher landete er per dropPlacement im Erdgeschoss).
+ * Nach unten kommt er nur über „In den Serverraum“.
+ */
+export function dropStoragePlacement(
+  rackId: string,
+  at: { x: number; z: number },
+  size: RackSize,
+  st: StorageRoom,
+  others: { id: string; p: ResolvedPlacement }[],
+): RoomPlacement {
+  const busy = new Set(others.filter((o) => o.id !== rackId && o.p.slot?.niche === 2).map((o) => o.p.slot!.index))
+  let best = -1
+  let bestD = Infinity
+  for (let i = 0; i < STORAGE_SLOTS; i++) {
+    if (busy.has(i)) continue
+    const c = storageSlotPlacement(st, i, size)
+    const d = Math.hypot(at.x - c.x, at.z - c.z)
+    if (d < bestD) { bestD = d; best = i }
+  }
+  const own = others.find((o) => o.id === rackId)?.p.slot
+  return { mode: 'slot', niche: 2, index: best >= 0 ? best : own?.niche === 2 ? own.index : 0 }
+}

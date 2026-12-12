@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import * as THREE from 'three'
 import type { RoomSettings } from '../../store/useRackStore'
 import type { Rack, RoomPlacement } from '../../domain/types'
-import { STORAGE_NICHE, STORAGE_OPEN, dropPlacement, footprint, resolvePlacements, roomGeometry, storageRectToWorld } from '../../domain/roomLayout'
+import { STORAGE_NICHE, STORAGE_OPEN, dropPlacement, dropStoragePlacement, footprint, resolvePlacements, roomGeometry, storageRectToWorld } from '../../domain/roomLayout'
 import type { RoomGeometry, StorageRoom } from '../../domain/roomLayout'
 import { serverRoomStatus } from '../../domain/serverRoom'
 import { deviceStorage, sumStorage } from '../../domain/drives'
@@ -1207,7 +1207,13 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
     if (!drag) return
     const s = sizes.find((x) => x.id === drag.id)
     const p = places.get(drag.id)
-    if (s && p) {
+    const moved = p ? Math.hypot(drag.x - p.x, drag.z - p.z) > 0.05 : false
+    if (s && p && moved && p.y && geo.storage) {
+      // Schrank im Speicherraum bleibt oben und rastet auf dem nächsten freien Speicherraum-Platz ein
+      const others = sizes.map((o) => ({ id: o.id, p: places.get(o.id)! }))
+      const res = onPlace(drag.id, dropStoragePlacement(drag.id, { x: drag.x, z: drag.z }, s, geo.storage, others))
+      if (!res.ok) setNotice(res.reason)
+    } else if (s && p && moved && !p.y) {
       const others = sizes.map((o) => ({ id: o.id, p: places.get(o.id)!, size: o }))
       const r = dropPlacement(drag.id, { x: drag.x, z: drag.z }, p.slot ? 0 : p.rotDeg, s, geo, others)
       if (!r.ok) setNotice(r.reason)
@@ -1287,7 +1293,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
         // unsichtbare Bodenebene fängt die Mausbewegung beim Ziehen
         <mesh
           rotation={[-Math.PI / 2, 0, 0]}
-          position={[0, 0.002, (nd + ROOM_LEN) / 2]}
+          position={[0, (places.get(drag.id)?.y ?? 0) + 0.002, (nd + ROOM_LEN) / 2]}
           onPointerMove={(e) => setDrag((d) => (d ? { ...d, x: e.point.x - d.dx, z: e.point.z - d.dz } : d))}
           onPointerUp={(e) => { e.stopPropagation(); release() }}
         >
