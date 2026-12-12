@@ -19,6 +19,8 @@ import { HifiSet } from './HifiSet'
 import { DeskDivider, HeadphoneStand, PendantBar, PenCup } from './Office'
 import { MasterDesk } from './MasterDesk'
 import { MASTER, masterChair, masterDeskRects } from './masterDeskSize'
+import { TvLounge } from './TvLounge'
+import { TV_LOUNGE, tvLoungeRects } from './tvLoungeSize'
 import { useRedWaveScreen } from './officeScreens'
 import { SPEAKER } from './hifiSize'
 import { Gallery } from './Gallery'
@@ -496,7 +498,7 @@ const STORAGE_NH = 2.3
 const BOOKSHELF_X = 4.0
 
 /** Pflanzen an der Rückwand zwischen den Arbeitsplätzen */
-const BACK_PLANTS_X = [-8.6, -3.7, 1.3, 4.6]
+const BACK_PLANTS_X = [-8.6, -3.7, -0.4, 4.6]
 
 interface DeskPlace { pos: [number, number, number]; rot: number; width: number; kind: 'bench' }
 
@@ -537,6 +539,8 @@ function studioObstacles(nd: number): Rect2[] {
     return [Math.min(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[1]))]
   })
   out.push(...masterDeskRects(master.x, master.z))
+  // TV-Ecke an der Rückwand
+  out.push(...tvLoungeRects(zFront))
   // Pflanze in der Ecke Rückwand/Glasfront
   out.push([X1 - 0.85, X1 - 0.35, zFront - 0.75, zFront - 0.25])
   out.push([lounge.pos[0] - 1.1, lounge.pos[0] + 0.9, lounge.pos[2] - 1.2, lounge.pos[2] + 0.9])
@@ -755,6 +759,8 @@ function Studio({ nd, niches, gallery, onOpenStorage, storageCount }: { nd: numb
         return <Chair position={[layout.master.x + c.x, PODIUM_H, layout.master.z + c.z]} rotation={c.rot} />
       })()}
       <Plant position={[X1 - 0.6, PODIUM_H, zFront - 0.5]} height={1.7} seed={31} />
+      {/* TV-Ecke: Couch, Couchtisch, Flatscreen an der Wand (Nils' Wunsch 2026-12-12) */}
+      <TvLounge position={[TV_LOUNGE.cx, PODIUM_H, zFront]} />
       {/* Wandboards hinter dem Doppelarbeitsplatz */}
       {[layout.bench.x].map((x, i) => (
         <group key={x}>

@@ -8,7 +8,7 @@ describe('Master-Eckschreibtisch', () => {
     for (let a = MASTER.a0; a <= MASTER.a1; a += 5) {
       const p = onArc(a, MASTER.rOut)
       expect(cz + p.z).toBeLessThan(zFront - 0.05)
-      expect(MASTER.cx + p.x).toBeLessThan(10 - 0.3)
+      expect(MASTER.cx + p.x).toBeLessThan(10 - 1.2)
     }
   })
   it('Objekte auf dem Bogen blicken zur Mitte', () => {

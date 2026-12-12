@@ -4,8 +4,8 @@
  * Winkel in der Ebene: Richtung (cos θ, sin θ) = (x, z); 270° zeigt in den Raum (-z).
  */
 export const MASTER = {
-  /** Abstand des Mittelpunkts von der Rückwand und x-Lage */
-  cx: 7.6,
+  /** Abstand des Mittelpunkts von der Rückwand und x-Lage (Nils 2026-12-12: weiter weg von der Glasfront, ca. 1,4 m Gang) */
+  cx: 6.6,
   back: 1.85,
   rIn: 1.15,
   rOut: 2.0,
