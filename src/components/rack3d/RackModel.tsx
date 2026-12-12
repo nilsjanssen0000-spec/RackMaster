@@ -13,6 +13,30 @@ import { Cables3D } from './Cables3D'
 import { ImportedModel } from './ImportedModel'
 import { faceGlowTexture, faceTexture, perforationTexture, railTexture, uLabelTexture } from './textures'
 import { deviceHw } from '../../domain/modules'
+import { useHoverStore } from '../../store/useHoverStore'
+
+/** vorderstes Gerät unter dem Zeiger (Glastüren und Rahmen direkt davor zählen nicht) */
+function frontDeviceId(e: ThreeEvent<PointerEvent>): string | null {
+  const first = e.intersections[0]?.distance ?? 0
+  for (const hit of e.intersections) {
+    // Wände oder Möbel davor verdecken das Gerät, Glastür und Rahmen direkt davor nicht
+    if (hit.distance - first > 0.6) return null
+    let o: THREE.Object3D | null = hit.object
+    while (o) {
+      if (typeof o.userData.deviceId === 'string') return o.userData.deviceId
+      o = o.parent
+    }
+  }
+  return null
+}
+
+/** Info-Pop-up: Gerät unter der Maus merken, nur ohne gedrückte Maustaste (nicht beim Kameraziehen) */
+function hoverDevice(e: ThreeEvent<PointerEvent>, rackId: string, deviceId: string) {
+  const st = useHoverStore.getState()
+  if (e.nativeEvent.buttons !== 0) { if (st.tip) st.clearTip(); return }
+  if (frontDeviceId(e) !== deviceId) return
+  st.setTip({ rackId, deviceId, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY })
+}
 
 
 const FRAME_COLOR = '#2a2d33'
@@ -359,8 +383,14 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
         const hw = deviceHw(d, lookup)
         if (!hw) return null
         return (
-          <Device
+          <group
             key={d.id}
+            userData={{ deviceId: d.id }}
+            onPointerOver={(e) => hoverDevice(e, rack.id, d.id)}
+            onPointerMove={(e) => hoverDevice(e, rack.id, d.id)}
+            onPointerOut={() => useHoverStore.getState().clearTip(d.id)}
+          >
+          <Device
             device={d}
             hw={hw}
             rack={rack}
@@ -373,6 +403,7 @@ export function RackModel({ rack, lookup, selectedId, doorsOpen, showSideWalls, 
             geo={geo}
             onToggleExtend={onToggleExtend}
           />
+          </group>
         )
       })}
 

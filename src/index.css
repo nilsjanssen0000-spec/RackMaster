@@ -714,3 +714,13 @@ body.resizing canvas { pointer-events: none; }
 .chassis-warn li { padding: 6px 8px; border-radius: var(--radius-sm); background: rgba(255,179,64,.1); color: #ffcf80; }
 .chassis-warn li.error { background: rgba(255,77,94,.12); color: #ff8a95; }
 .chassis-editor input { min-width: 0; width: 100%; box-sizing: border-box; }
+/* Info-Pop-up beim Verweilen auf einem Gerät */
+.device-tip { position: fixed; z-index: 60; pointer-events: none; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: rgba(16, 18, 24, 0.94); box-shadow: 0 10px 30px rgba(0,0,0,.45); display: grid; gap: 4px; font-size: 12px; animation: tip-in .12s ease-out; }
+.device-tip-title { font-size: 13px; }
+.device-tip-sub { color: var(--muted, #8a93a6); font-size: 11.5px; }
+.device-tip dl { margin: 4px 0 0; display: grid; gap: 2px; }
+.device-tip dl > div { display: grid; grid-template-columns: 96px 1fr; gap: 8px; }
+.device-tip dt { color: var(--muted, #8a93a6); }
+.device-tip dd { margin: 0; overflow-wrap: anywhere; }
+.device-tip-note { color: #ffb340; font-size: 11px; margin-top: 2px; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

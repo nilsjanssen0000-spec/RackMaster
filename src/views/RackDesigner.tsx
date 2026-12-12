@@ -11,6 +11,7 @@ import { isChassis } from '../domain/drives'
 import { StorageDialog } from '../components/StorageDialog'
 import { deviceHw } from '../domain/modules'
 import { nextStorageIndex } from '../domain/roomLayout'
+import { DeviceTooltip } from '../components/DeviceTooltip'
 import { computePower, computeStats, deviceName, extendKind, usableDepthMm, validateRack } from '../domain/rackLogic'
 import type { BaseType, DoorType, MountInch, Mounting, RackConfig, RackDepthMm, RackHeightU, RackWidthMm } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS, RACK_DEPTHS_MM, RACK_HEIGHTS_U, RACK_WIDTHS_MM } from '../domain/types'
@@ -272,6 +273,7 @@ export function RackDesigner() {
             ? <RoomScene room={room} racks={racks} onActivate={setActive} moveMode={moveMode} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
         </Suspense>
+        <DeviceTooltip racks={racks} lookup={lookup} />
         {storageOpen && <StorageDialog onClose={() => setStorageOpen(false)} />}
         <div className="viewport-stats" aria-live="polite">
           <span><b>{stats.usedU}</b>/{c.heightU} U belegt</span>
