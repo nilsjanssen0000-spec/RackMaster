@@ -5,6 +5,6 @@ export function filterHardware(all: HardwareModel[], query: string, category: Ca
   return all.filter(
     (m) =>
       (category === 'all' || m.category === category) &&
-      (!q || `${m.manufacturer} ${m.model} ${m.type}`.toLowerCase().includes(q)),
+      (!q || `${m.manufacturer} ${m.model} ${m.type} ${m.specs ?? ''}`.toLowerCase().includes(q)),
   )
 }

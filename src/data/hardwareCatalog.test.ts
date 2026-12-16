@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { HARDWARE_CATALOG } from './hardwareCatalog'
+import { HOME_CATALOG } from './homeCatalog'
 import { baysFor, sfpCount } from '../components/rack3d/faceDesign'
 
 describe('Hardware-Katalog', () => {
-  it('hat 297 Geräte mit eindeutigen IDs', () => {
-    expect(HARDWARE_CATALOG).toHaveLength(297)
-    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(297)
+  it('hat 653 Geräte mit eindeutigen IDs (mehr als doppelt so viele wie die 297 vor der Homeserver-Erweiterung)', () => {
+    expect(HARDWARE_CATALOG).toHaveLength(653)
+    expect(new Set(HARDWARE_CATALOG.map((h) => h.id)).size).toBe(653)
   })
   it('hat plausible Werte', () => {
     for (const h of HARDWARE_CATALOG) {
@@ -20,6 +21,24 @@ describe('Hardware-Katalog', () => {
   it('enthält die neuen Hersteller', () => {
     const makers = new Set(HARDWARE_CATALOG.map((h) => h.manufacturer))
     for (const m of ['GeeekPi', 'DeskPi', 'Tecmojo', 'INFITRONIC', 'rackmount.it', 'nVent Schroff', 'the t.amp', 'Fun Generation', 'the t.racks']) expect(makers.has(m)).toBe(true)
+  })
+})
+
+describe('Homeserver-Katalog', () => {
+  it('enthält Desktop-NAS, Mini-PCs, Heimnetz und Tisch-USVs', () => {
+    const types = new Set(HOME_CATALOG.map((h) => h.type))
+    for (const t of ['NAS (Desktop)', 'NAS (All-Flash)', 'Mini-PC', 'Firewall-PC', 'DSL-Router', 'Switch (Desktop)', 'USV (Tower)', 'Tower-Server', 'Servergehäuse (leer)']) expect(types.has(t)).toBe(true)
+    expect(HOME_CATALOG.length).toBeGreaterThanOrEqual(200)
+  })
+  it('Tischgeräte stehen auf dem Fachboden und haben die Höhe aus ihrem Maß', () => {
+    const nas = HOME_CATALOG.find((h) => h.id === 'syn-ds925p')!
+    expect(nas.mountType).toBe('shelf')
+    expect(nas.heightU).toBe(4)
+    expect(nas.chassis?.bays35).toBe(4)
+    expect(HOME_CATALOG.find((h) => h.id === 'lenovo-m70q-g5')!.heightU).toBe(1)
+  })
+  it('alle neuen Einträge sind als Richtwerte markiert', () => {
+    expect(HOME_CATALOG.every((h) => h.estimated)).toBe(true)
   })
 })
 

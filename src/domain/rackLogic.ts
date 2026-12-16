@@ -20,9 +20,19 @@ export function makeLookup(models: HardwareModel[]): HardwareLookup {
 export const rackInch = (c: RackConfig) => c.mountInch ?? 19
 export const hwInch = (hw: HardwareModel) => hw.mountInch ?? 19
 
-/** Passt die Einbaubreite des Geräts zum Schrank? 0U-Geräte (seitlich) passen immer. */
+/** Lichte Breite zwischen den Schienen eines 10"-Schranks in mm */
+export const TEN_INCH_INNER_MM = 222
+
+/** Tischgerät (steht auf einem Fachboden), das schmal genug für einen 10"-Fachboden ist */
+export const fitsTenInchShelf = (hw: HardwareModel) => hw.mountType === 'shelf' && hw.mountInch === undefined && hw.widthMm <= TEN_INCH_INNER_MM
+
+/**
+ * Passt die Einbaubreite des Geräts zum Schrank? 0U-Geräte (seitlich) passen immer,
+ * schmale Tischgeräte (Mini-PC, kleines NAS) stehen auch auf einem 10"-Fachboden.
+ */
 export function mountFits(c: RackConfig, hw: HardwareModel): boolean {
-  return !occupiesUnits(hw) || hwInch(hw) === rackInch(c)
+  if (!occupiesUnits(hw) || hwInch(hw) === rackInch(c)) return true
+  return rackInch(c) === 10 && fitsTenInchShelf(hw)
 }
 
 /** Art des Auszugs: aus `extendable`, sonst aus Modell/Typ ("ausziehbar", "Schublade") abgeleitet */

@@ -153,6 +153,16 @@ describe('10-Zoll und Auszüge', () => {
     expect(canPlace(rack10(), ten, 1, lk).ok).toBe(true)
     expect(findFreeSlot(rack10(), ten, lk)).toBe(1)
   })
+  it('lässt schmale Tischgeräte auch auf einen 10"-Fachboden, breite nicht', () => {
+    const miniPc = hw('m1', 1, 15, { mountType: 'shelf', widthMm: 180 })
+    const deskNas = hw('n1', 4, 30, { mountType: 'shelf', widthMm: 343 })
+    const shelf19 = hw('f1', 1, 0, { mountType: 'shelf', widthMm: 482 })
+    const l = makeLookup([miniPc, deskNas, shelf19])
+    expect(canPlace(rack10(), miniPc, 1, l).ok).toBe(true)
+    expect(canPlace(rack(), miniPc, 1, l).ok).toBe(true)
+    expect(canPlace(rack10(), deskNas, 1, l).ok).toBe(false)
+    expect(canPlace(rack10(), shelf19, 1, l).ok).toBe(false)
+  })
   it('meldet falsche Einbaubreite als Fehler', () => {
     const r = { ...rack10(), devices: [{ id: 'a', hardwareId: 's1', positionU: 1 }] }
     expect(validateRack(r, lk).some((w) => w.level === 'error' && w.message.includes('19"'))).toBe(true)
