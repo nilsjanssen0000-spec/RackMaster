@@ -1236,7 +1236,7 @@ export function RoomScene({ room, onOpenStorage, storageCount = 0, racks, onActi
   return (
     <>
     <Canvas
-      shadows
+      shadows="percentage"
       dpr={[1, 1.5]}
       camera={{ position: [0, EYE_H, nd + 6], fov: 60, near: 0.05, far: 300 }}
       gl={{ antialias: true, powerPreference: 'high-performance', toneMapping: THREE.ACESFilmicToneMapping, toneMappingExposure: 0.95 }}

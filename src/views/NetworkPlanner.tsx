@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { lazy, useMemo, useState } from 'react'
 import { addressConflicts, isValidIPv4, portUsage, portsFor, normalizeMac, parseVlanList, vlanMembers } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
 import { deviceName } from '../domain/rackLogic'
@@ -11,6 +11,7 @@ import { CABLE_TYPES } from '../domain/types'
 import { navigate } from '../lib/router'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
+import { Scene3D } from '../components/Scene3D'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 const LAYER_COLORS = ['#ff8c1a', '#4f7cff', '#9aa4b2', '#34c37a'] as const
@@ -164,9 +165,9 @@ export function NetworkPlanner() {
 
         <div className="card net-side">
           <div className="net-3d">
-            <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+            <Scene3D>
               <RackScene rack={rack} lookup={lookup} selectedId={sel?.id ?? null} doorsOpen showSideWalls={false} errorDeviceIds={conflictIds} onSelect={(id) => setSelected(id && nodeById.has(id) ? id : null)} showCables />
-            </Suspense>
+            </Scene3D>
           </div>
           {sel ? <NodePanel key={sel.id} rack={rack} node={sel} lookup={lookup} onClose={() => setSelected(null)} /> : (
             <div className="muted">

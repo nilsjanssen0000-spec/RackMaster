@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { lazy, useMemo, useState } from 'react'
 import { LineChart } from '../components/LineChart'
 import { ALLOWABLE_MAX_C, DEFAULT_COOLING, RECOMMENDED_MAX_C, computeCooling, heatColor, minutesUntil, simulateFailure, zoneFor } from '../domain/cooling'
 import { computeStats } from '../domain/rackLogic'
@@ -8,6 +8,7 @@ import type { Zone } from '../domain/cooling'
 import { fmt1, fmtInt, fmtW } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
+import { Scene3D } from '../components/Scene3D'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 const ZONE_TEXT: Record<Zone, string> = { ok: 'im Rahmen', warn: 'über Empfehlung', critical: 'kritisch' }
@@ -97,9 +98,9 @@ export function CoolingManager() {
           <div className="viewport-toolbar">
             <button type="button" className={`chip${doorsOpen ? ' on' : ''}`} onClick={() => setDoorsOpen((v) => !v)} aria-pressed={doorsOpen}>Türen {doorsOpen ? 'schließen' : 'öffnen'}</button>
           </div>
-          <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+          <Scene3D>
             <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls errorDeviceIds={new Set()} onSelect={select} heat={heat} />
-          </Suspense>
+          </Scene3D>
         </div>
 
         <div className="card thermal-column" aria-label="Temperatur je Höheneinheit">

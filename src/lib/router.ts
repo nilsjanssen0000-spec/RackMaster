@@ -20,9 +20,18 @@ export const VIEW_IDS: ViewId[] = [
   'cables', 'inventory', 'monitoring', 'docs', 'reports', 'settings',
 ]
 
-function read(): ViewId {
-  const h = window.location.hash.replace(/^#\/?/, '') as ViewId
-  return VIEW_IDS.includes(h) ? h : 'dashboard'
+/** Route, die es nicht gibt (z. B. alter Lesezeichen-Link) */
+export type Route = ViewId | 'not-found'
+
+/** Hash → Route. Leerer Hash = Dashboard, unbekannter Hash = 404-Seite. */
+export function parseHash(hash: string): Route {
+  const h = hash.replace(/^#\/?/, '').split('?')[0]
+  if (h === '') return 'dashboard'
+  return (VIEW_IDS as string[]).includes(h) ? (h as ViewId) : 'not-found'
+}
+
+function read(): Route {
+  return parseHash(window.location.hash)
 }
 
 function subscribe(cb: () => void) {
@@ -30,8 +39,8 @@ function subscribe(cb: () => void) {
   return () => window.removeEventListener('hashchange', cb)
 }
 
-export function useView(): ViewId {
-  return useSyncExternalStore(subscribe, read, () => 'dashboard')
+export function useView(): Route {
+  return useSyncExternalStore(subscribe, read, (): Route => 'dashboard')
 }
 
 export function navigate(view: ViewId) {

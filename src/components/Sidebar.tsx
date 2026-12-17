@@ -1,11 +1,11 @@
 import { NAV, NAV_GROUPS } from '../lib/nav'
-import type { ViewId } from '../lib/router'
+import type { Route } from '../lib/router'
 import { navigate } from '../lib/router'
 import { ROLE_LABELS, currentUser, useRackStore } from '../store/useRackStore'
 import { usePanelStore } from '../store/usePanelStore'
 import { Icon } from './Icon'
 
-export function Sidebar({ current }: { current: ViewId }) {
+export function Sidebar({ current }: { current: Route }) {
   const me = useRackStore(currentUser)
   const collapsed = usePanelStore((s) => s.collapsed)
   const toggleGroup = usePanelStore((s) => s.toggleGroup)
@@ -23,12 +23,11 @@ export function Sidebar({ current }: { current: ViewId }) {
       >
         <Icon name={n.id} />
         <span>{n.label}</span>
-        {!n.ready && <span className="badge-soon">bald</span>}
       </button>
     </li>
   )
   return (
-    <nav className="sidebar" aria-label="Hauptmenü">
+    <nav id="main-nav" className="sidebar" aria-label="Hauptmenü">
       <button type="button" className="brand" onClick={() => navigate('dashboard')} title="Zum Dashboard">
         <img className="brand-mark" src="./icon.svg" alt="" aria-hidden="true" />
         <span>

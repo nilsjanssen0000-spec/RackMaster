@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createBackup, parseBackup } from '../domain/backup'
 import { fmtInt } from '../lib/format'
 import type { AppUser, UserRole } from '../store/useRackStore'
@@ -20,7 +20,8 @@ export function Settings() {
   const [notice, setNotice] = useState<Notice>(null)
 
   const deviceCount = racks.reduce((a, r) => a + r.devices.length, 0)
-  const storedBytes = new Blob([localStorage.getItem('rackmaster-v1') ?? '']).size
+  // Größe des gespeicherten Stands (aus dem Zustand berechnet, funktioniert auch ohne localStorage-Zugriff)
+  const storedBytes = useMemo(() => new Blob([JSON.stringify({ racks, customHardware, storage })]).size, [racks, customHardware, storage])
 
   const exportBackup = () => {
     const file = createBackup({ racks, customHardware, storage })

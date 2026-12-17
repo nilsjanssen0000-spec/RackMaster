@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { lazy, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { cableKind, nextCableNumber, portUsage, portsFor } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
@@ -9,6 +9,7 @@ import { CABLE_COLORS, CABLE_TYPES } from '../domain/types'
 import { fmt1 } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
+import { Scene3D } from '../components/Scene3D'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 function endLabel(rack: Rack, lookup: HardwareLookup, e: Cable['from']) {
@@ -112,9 +113,9 @@ export function CableManager() {
         </div>
 
         <div className="card viewport cable-viewport">
-          <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+          <Scene3D>
             <RackScene rack={rack} lookup={lookup} selectedId={null} doorsOpen showSideWalls={false} errorDeviceIds={new Set()} onSelect={select} showCables highlightCableId={highlight} />
-          </Suspense>
+          </Scene3D>
         </div>
       </div>
 
