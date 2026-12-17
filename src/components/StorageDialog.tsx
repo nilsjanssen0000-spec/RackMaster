@@ -3,6 +3,7 @@ import type { StorageCondition, StorageItem } from '../domain/storage'
 import { CONDITION_LABELS, SIDEBOARD_COMPARTMENTS, STORAGE_CATEGORY_LABELS, filterStorage, storageSummary } from '../domain/storage'
 import { useRackStore } from '../store/useRackStore'
 import { Icon } from './Icon'
+import { confirmAction } from '../store/useConfirm'
 
 const today = () => new Date().toISOString().slice(0, 10)
 const blank = (): StorageItem => ({ id: '', name: '', category: 'network', quantity: 1, condition: 'gut', addedAt: today(), location: SIDEBOARD_COMPARTMENTS[0] })
@@ -124,7 +125,7 @@ export function StorageDialog({ onClose }: { onClose: () => void }) {
                         <td>{new Date(it.addedAt).toLocaleDateString('de-DE')}</td>
                         <td className="actions">
                           <button type="button" className="icon-btn" title="Bearbeiten" aria-label={`${it.name} bearbeiten`} onClick={() => { setError(null); setDraft(it) }}><Icon name="edit" /></button>
-                          <button type="button" className="icon-btn danger" title="Entfernen" aria-label={`${it.name} entfernen`} onClick={() => { if (window.confirm(`„${it.name}“ aus dem Lager entfernen?`)) removeItem(it.id) }}><Icon name="trash" /></button>
+                          <button type="button" className="icon-btn danger" title="Entfernen" aria-label={`${it.name} entfernen`} onClick={async () => { if (await confirmAction({ title: `„${it.name}“ aus dem Lager entfernen?`, confirmLabel: 'Entfernen', danger: true })) removeItem(it.id) }}><Icon name="trash" /></button>
                         </td>
                       </tr>
                     ))}

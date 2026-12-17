@@ -1,6 +1,7 @@
 import type { CSSProperties, ComponentType } from 'react'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { CommandPalette } from './components/CommandPalette'
+import { ConfirmHost } from './components/ConfirmHost'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PanelResizer } from './components/PanelResizer'
 import { NAV_MINI_W } from './domain/panelLayout'
@@ -94,6 +95,7 @@ export default function App() {
         </main>
       </div>
       {palette && <CommandPalette onClose={() => setPalette(false)} />}
+      <ConfirmHost />
     </div>
   )
 }

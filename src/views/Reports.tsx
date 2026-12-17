@@ -4,6 +4,7 @@ import { ReportTable } from '../components/ReportTable'
 import type { Report } from '../domain/reports'
 import { bomReport, elevationReport, inventoryReport, powerReport, toCsv } from '../domain/reports'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { downloadFile, fileSlug } from '../lib/download'
 
 type Kind = 'bom' | 'elevation' | 'power' | 'inventory'
 
@@ -14,18 +15,8 @@ const KINDS: { id: Kind; label: string; hint: string }[] = [
   { id: 'inventory', label: 'Inventarliste', hint: 'Inventardaten aller Schränke' },
 ]
 
-function slug(s: string) {
-  return s.toLowerCase().normalize('NFKD').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '') || 'bericht'
-}
-
 function download(report: Report) {
-  const blob = new Blob([toCsv(report)], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = `${slug(report.title)}.csv`
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadFile(`${fileSlug(report.title, 'bericht')}.csv`, toCsv(report))
 }
 
 export function Reports() {

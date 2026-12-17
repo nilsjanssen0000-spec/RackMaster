@@ -777,3 +777,12 @@ label.check-row input { margin-top: 2px; flex: none; }
 @media print {
   .skip-link, .menu-btn, .save-error-banner, .drawer-backdrop { display: none !important; }
 }
+
+/* Bestätigungsdialog */
+.confirm-backdrop { z-index: 80; animation: fade-in .12s ease both; }
+.modal.confirm { width: min(440px, 100%); padding: 24px; box-shadow: var(--shadow-2); }
+.modal.confirm h2 { font-size: 17px; margin: 0 0 8px; line-height: 1.35; }
+.modal.confirm p { margin: 0 0 20px; font-size: 13.5px; }
+.modal.confirm .row { margin-top: 8px; }
+.btn.danger-solid { background: #d92f3b; border-color: transparent; color: #fff; }
+.btn.danger-solid:hover { background: #c22631; }

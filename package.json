@@ -1,7 +1,7 @@
 {
   "name": "rackmaster",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "app:start": "vite build && electron .",
-    "app:dmg": "vite build && electron-builder --mac dmg"
+    "app:dmg": "vite build && electron-builder --mac dmg",
+    "typecheck": "tsc -b",
+    "check": "tsc -b && oxlint && vitest run && vite build"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -54,5 +56,8 @@
       ],
       "identity": null
     }
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
   }
 }

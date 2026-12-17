@@ -12,6 +12,7 @@ import { navigate } from '../lib/router'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
 import { Scene3D } from '../components/Scene3D'
+import { downloadFile, fileSlug } from '../lib/download'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 const LAYER_COLORS = ['#ff8c1a', '#4f7cff', '#9aa4b2', '#34c37a'] as const
@@ -39,15 +40,7 @@ export function NetworkPlanner() {
   const vlanSet = vlanFilter !== null ? vlans.get(vlanFilter) ?? new Set<string>() : null
   const loose = unconnected(topo)
 
-  const download = () => {
-    const blob = new Blob([toCsv(ipReport(rack, lookup))], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'ip-liste.csv'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const download = () => downloadFile(`ip-liste-${fileSlug(rack.name, 'schrank')}.csv`, toCsv(ipReport(rack, lookup)))
 
   const edgeActive = (a: string, b: string, edgeVlans: number[]) => {
     if (sel) return a === sel.id || b === sel.id

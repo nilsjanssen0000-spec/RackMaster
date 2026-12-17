@@ -1,20 +1,59 @@
 # RackMASTER
 
-Serverschrank-Konfigurator als Web-App. **Build. Configure. Visualize. Manage.**
+Serverschrank-Konfigurator als Web- und Desktop-App. **Build. Configure. Visualize. Manage.**
 
-Erste lauffähige Version (Stand 2026-12-07). Alle Daten werden lokal im Browser gespeichert (localStorage), es gibt noch kein Backend.
+Version 1.0.0. Alle Daten werden lokal gespeichert (Browser bzw. Desktop-App). Es gibt keinen Server, kein Konto und kein Tracking.
 
-## Starten
+## Schnellstart
+
+Voraussetzung: Node.js 20.19+ oder 22.12+.
 
 ```bash
-npm install
+npm ci             # Abhängigkeiten exakt nach package-lock.json
 npm run dev        # Entwicklungsserver, http://localhost:5173
-npm run build      # Typprüfung + Produktionsbuild nach dist/
-npm test           # Unit-Tests (Vitest)
-npm run lint       # oxlint
+npm run check      # Typprüfung, Lint, Unit-Tests und Produktionsbuild in einem Schritt
 ```
 
-Voraussetzung: Node.js 20 oder neuer.
+Einzelne Schritte:
+
+| Befehl | Zweck |
+| --- | --- |
+| `npm run typecheck` | TypeScript-Prüfung |
+| `npm run lint` | oxlint |
+| `npm test` | Unit-Tests (Vitest) |
+| `npm run build` | Typprüfung + Produktionsbuild nach `dist/` |
+| `npm run preview` | gebauten Stand lokal ansehen (http://localhost:4173) |
+| `npm run app:start` | als Desktop-App (Electron) starten |
+| `npm run app:dmg` | macOS-Installer (.dmg) nach `release/` bauen (nur auf macOS) |
+
+Umgebungsvariablen braucht der normale Betrieb nicht, siehe `.env.example`.
+
+## Veröffentlichen (Web)
+
+`npm run build` erzeugt in `dist/` eine rein statische Seite mit relativen Pfaden. Sie läuft auf jedem Webserver oder Static Hosting (z. B. nginx, Netlify, Cloudflare Pages, GitHub Pages), auch in einem Unterordner. Die Navigation nutzt Hash-Adressen (`#/power`), daher sind keine Rewrite-Regeln nötig.
+
+Empfohlene Server-Einstellungen:
+
+- `index.html` ohne Cache ausliefern (`Cache-Control: no-cache`), `assets/*` lange cachen (Dateinamen enthalten einen Hash).
+- HTTPS erzwingen. Zusätzlich als HTTP-Header: `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `frame-ancestors 'none'` (lässt sich nicht per Meta-Tag setzen).
+- Die Content-Security-Policy steht bereits als Meta-Tag im gebauten `index.html` (`vite.config.ts`).
+
+Wird die Web-Version öffentlich in Deutschland angeboten, braucht die Seite ein Impressum und eine Datenschutzerklärung des Betreibers. Die App selbst verarbeitet keine Daten auf Servern; die Hinweise unter Settings → Über RackMASTER beschreiben das. Die Angaben zum Betreiber muss der Betreiber selbst ergänzen.
+
+## Desktop-App
+
+```bash
+npm run app:start   # App in einem Electron-Fenster starten
+npm run app:dmg     # .dmg nach release/ bauen (nur auf macOS)
+```
+
+Die App ist nicht signiert und nicht notarisiert. Auf einem fremden Mac beim ersten Start: Rechtsklick auf die App → Öffnen. Die Daten liegen im Ordner `RackMaster` unter den Programmdaten des Benutzers.
+
+## Daten, Sicherung und Datenschutz
+
+- Gespeichert wird im `localStorage` unter dem Schlüssel `rackmaster-v1` (versioniert). Ist der Speicher voll, zeigt die App eine Warnung, statt Änderungen still zu verlieren.
+- Settings → Sicherung exportiert alles als JSON-Datei. Beim Einspielen wird die Datei vollständig geprüft und erst nach Bestätigung übernommen.
+- Benutzer und Rollen (Administrator, Planer, Betrachter) sind lokale Profile ohne Passwort. Die Rolle Betrachter sperrt Änderungen in der Oberfläche, ist aber **kein Zugriffsschutz**. Echte Anmeldung und getrennte Kundenbereiche brauchen ein Backend (siehe unten).
 
 ## Umfang dieser Version
 
@@ -23,7 +62,7 @@ Voraussetzung: Node.js 20 oder neuer.
 | Dashboard | Übersicht aller Schränke mit Belegung, Leistung, Reserve, Gewicht, Wert, Hinweisen; anlegen, duplizieren, löschen |
 | Studio (früher Rack Designer) | 3D-Ansicht (drehen/zoomen), 19"- und 10"-Schränke (Mini-Racks), Höhen 4U–47U, Breite 280–800 mm, Tiefe 200–1.200 mm, Wand/freistehend, Glas-/perforierte/offene Türen vorn und hinten (öffnen animiert), Seitenwände einzeln, Montageschienen verstellbar, Füße/Rollen/Sockel mit Höhe, Traglast. Geräte per Drag & Drop oder „+“ platzieren, verschieben, benennen, entfernen. Ausziehbare Fachböden und Schubladen lassen sich per Doppelklick oder Knopf animiert herausziehen. Prüfung auf Überschneidung, Überstand, Gerätetiefe, Traglast, Strom. Ansicht „Im Raum“: modelliertes Studio als Halle mit 6,4 m Deckenhöhe, Eichendielen und begehbarem Laufmodus (WASD, Kollision mit Wänden und Möbeln) (dunkle Holzlamellen, rote LED-Deckenkante, Traversen mit Moving Heads, plastische Pflanzenwand aus Moos, Farnen und Anthurien, Arbeitsplätze mit Monitoren, Lounge, matter Boden, Glasfront zum Garten mit Pool). Alle Schränke stehen gemeinsam im Raum: links und rechts der Pflanzenwand je eine Wandnische mit fünf Stellplätzen (10 Plätze), weitere Schränke frei im Raum. Mit „Schränke verschieben“ lassen sich Schränke per Maus ziehen (rasten in freie Nischen ein, sonst frei aufstellbar ohne Überschneidung, um 90° drehbar, „Automatisch platzieren“ setzt zurück); Klick auf einen anderen Schrank macht ihn aktiv. Galerie auf 3,8 m über dem vorderen Raumteil (5,5 m tief) mit Fischgrät-Parkett aus Nussbaum, Glasbrüstung, Stahlstützen und steiler, frei auskragender Eichentreppe (über 40°). Server-Werkstatt auf der Galerie: Werkbank-Insel mit Buchenplatte, Lochwand mit Werkzeug und Monitor, Labornetzteil, Stereomikroskop, Lötstation, Multimeter, Schneidematte, Hockern, abgehängter Ablage mit Hängepflanzen und roten LED-Kanten; Regalwand mit Lagerboxen und 3D-Drucker; die Werkstatt steht oben auf der Galerie, im Laufmodus begehbar. Fensterblick: Himmel mit Wolken, Bäume, Zypressen, Hecken, Rasen mit Grashalmen, Travertin-Terrasse und eingelassener Pool mit bewegtem Wasser. Kamera im Raum: linke Maustaste drehen, rechte Maustaste oder Shift verschieben, Mausrad oder Trackpad-Pinch zoomen; die Bewegung ist geglättet und rückt an Wänden näher heran, statt abzudriften. Unter der Pflanzenwand ein Sideboard im USM-Haller-Stil: anklicken öffnet das Lager-Inventar |
 | Rack Library | 5 Vorlagen (Wandverteiler 12U bis Serverschrank 47U XL) |
-| Hardware Library | 242 Einträge (Dell, HPE, Lenovo, Fujitsu, Supermicro, Cisco, Ubiquiti, MikroTik, TP-Link, Netgear, Fortinet, APC, Eaton, Synology, QNAP, GeeekPi/DeskPi, Tecmojo, INFITRONIC, rackmount.it, nVent Schroff, the t.amp, Fun Generation, the t.racks, Raspberry Pi, UCTRONICS, 52Pi, KKSB, Waveshare, Racknex, MyElectronics) in 9 Geräteklassen inkl. Audio & Medientechnik; geschätzte Werte sind gekennzeichnet; Filter nach Kategorie/Hersteller/Suche; eigene Komponenten mit allen Datenfeldern der Spezifikation anlegen, bearbeiten, löschen, inkl. 3D-Modell-Import (GLB); detaillierte Frontblenden je Gerätetyp (Laufwerksschächte, RJ45/SFP, Konsolenport, LEDs, Displays, Steckdosen, Lüfter) im 3D-Schrank und als Vorschau. Raspberry Pi 3 B/3 B+/4 B/5 (alle RAM-Varianten) und Zero W/WH/Zero 2 W/WH mit Zubehör (Netzteile, PoE-HATs, Active Cooler, M.2 HAT+, SSDs, AI HAT+, Gehäuse …) sowie Pi-Rackmounts für 10" und 19" mit 2 bis 16 Steckplätzen: Pis werden im Studio in die Steckplätze gesteckt, Leistung, Gewicht, Wärme und Preis zählen zum Schrank |
+| Hardware Library | 653 Einträge (Dell, HPE, Lenovo, Fujitsu, Supermicro, Cisco, Ubiquiti, MikroTik, TP-Link, Netgear, Fortinet, APC, Eaton, Synology, QNAP, GeeekPi/DeskPi, Tecmojo, INFITRONIC, rackmount.it, nVent Schroff, the t.amp, Fun Generation, the t.racks, Raspberry Pi, UCTRONICS, 52Pi, KKSB, Waveshare, Racknex, MyElectronics) in 9 Geräteklassen inkl. Audio & Medientechnik; geschätzte Werte sind gekennzeichnet; Filter nach Kategorie/Hersteller/Suche; eigene Komponenten mit allen Datenfeldern der Spezifikation anlegen, bearbeiten, löschen, inkl. 3D-Modell-Import (GLB); detaillierte Frontblenden je Gerätetyp (Laufwerksschächte, RJ45/SFP, Konsolenport, LEDs, Displays, Steckdosen, Lüfter) im 3D-Schrank und als Vorschau. Raspberry Pi 3 B/3 B+/4 B/5 (alle RAM-Varianten) und Zero W/WH/Zero 2 W/WH mit Zubehör (Netzteile, PoE-HATs, Active Cooler, M.2 HAT+, SSDs, AI HAT+, Gehäuse …) sowie Pi-Rackmounts für 10" und 19" mit 2 bis 16 Steckplätzen: Pis werden im Studio in die Steckplätze gesteckt, Leistung, Gewicht, Wärme und Preis zählen zum Schrank |
 | Power Manager | PDU-/USV-Verteilung aus den Stromkabeln mit Steckdosenbelegung, automatische A/B-Verteilung, Stromkreise dokumentieren (Unterverteilung, Sicherung, Stecker), Last je Einspeisung und bei Ausfall der anderen Seite; Summe Watt, Planungskapazität aus Spannung × Absicherung × Einspeisungen, A/B-Redundanz, Reserve, Last je Einspeisung, USV-Auslastung, Warnschwelle, Aufteilung nach Kategorie und Verbraucher |
 | Network Planner | Ports je Gerät, mit dem 3D-Rack verbunden (Auswahl in beide Richtungen); Topologie automatisch aus den Datenkabeln (Gateway → Switches → Patchfelder → Endgeräte), IP/MAC/VLAN je Gerät bearbeiten, VLAN- und Subnetz-Übersicht, doppelte IP/MAC über alle Schränke, IP-Liste als CSV |
 | Cooling Manager | Lüfterpositionen (Dach, Türen, Boden), Temperaturverlauf bei Ausfall der Klimatisierung; Wärmelast, Luftbedarf, Kühlleistung, Einhausung, geschätzte Ansaugtemperatur je HE nach ASHRAE A1, gemessene Werte, 3D-Heatmap, Hinweise |
@@ -48,24 +87,24 @@ Die technischen Werte der Beispielgeräte sind gerundete Planungs-Richtwerte, ke
 - `src/data/` – Gerätekatalog und Schrankvorlagen
 - `src/store/useRackStore.ts` – Zustand und Aktionen (alle Änderungen laufen hier durch und werden validiert)
 - `src/components/rack3d/` – 3D-Modell; Gerätefronten werden prozedural per Canvas gezeichnet (keine externen Assets)
-- `src/views/` – eine Datei je Menüpunkt; Navigation über Hash-Routen (`#/designer`, `#/power`, …)
+- `src/views/` – eine Datei je Menüpunkt, per `lazy()` nachgeladen; Navigation über Hash-Routen (`#/designer`, `#/power`, …), unbekannte Adressen zeigen eine 404-Seite
+- `src/lib/` – Router, Formatierung, Downloads, Farbhelfer, Fehlererkennung
 
 ### Weg zu einer Kundenversion
 
 Der Konfigurator soll später auch für Kunden nutzbar sein. Dafür ist vorbereitet, dass alle Datenänderungen zentral im Store passieren. Nächste Schritte wären ein Backend (z. B. Postgres) mit Benutzern, Rollen und Mandanten, das den localStorage-`persist` ersetzt, sowie eine Trennung von globalem Herstellerkatalog und mandanteneigenen Komponenten.
 
+## Qualität und Sicherheit
+
+- Fehler in einem Modul werden abgefangen (ErrorBoundary); ohne WebGL bleibt das Studio ohne 3D-Fläche bedienbar.
+- Module werden beim Öffnen nachgeladen; three.js liegt nicht im Startpaket.
+- CSV-Exporte neutralisieren Formeln (Schutz vor CSV-Injection), Importe werden validiert, Produktbilder/3D-Modelle nur als Datei oder https-Adresse.
+- Electron: `contextIsolation`, `sandbox`, kein Node im Renderer, externe Links nur http(s)/mailto im Standardbrowser, keine Navigation weg von der App, Geräteberechtigungen abgelehnt.
+- `npm audit --omit=dev`: keine bekannten Schwachstellen in den ausgelieferten Paketen. Die gemeldeten Funde betreffen nur das Build-Werkzeug electron-builder.
+
 ## Bekannte Einschränkungen
 
-- Daten nur lokal im Browser, kein Login, keine Mehrbenutzerfähigkeit
-- 3D-Modelle (GLB) für eigene Komponenten können als URL hinterlegt, aber noch nicht geladen werden
+- Daten nur lokal, keine echte Anmeldung, keine Mehrbenutzerfähigkeit oder Synchronisation zwischen Geräten
+- Monitoring ohne Live-Anbindung an Sensoren/PDUs (Messwerte manuell oder per CSV)
 - Platzierung per Drag & Drop in der 2D-Belegung, nicht direkt in der 3D-Ansicht
-- Der 3D-Teil (three.js) ist ein ca. 1 MB großer Chunk, der nur im Studio nachgeladen wird
-
-## Mac-App (.dmg)
-
-```bash
-npm run app:start   # App in einem Electron-Fenster starten
-npm run app:dmg     # .dmg nach release/ bauen (nur auf macOS)
-```
-
-Die App ist nicht signiert und nicht notarisiert. Auf einem fremden Mac beim ersten Start: Rechtsklick auf die App → Öffnen.
+- Die 3D-Ansichten brauchen WebGL; auf sehr alten Geräten sind sie entsprechend langsam

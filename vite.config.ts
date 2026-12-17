@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vite'
+import pkg from './package.json' with { type: 'json' }
 
 /**
  * Content-Security-Policy für den Produktionsbuild (Web und Electron).
@@ -34,6 +35,7 @@ export default defineConfig({
   // Relative Pfade, damit die gebaute App auch unter file:// (Electron) lädt
   base: './',
   plugins: [react(), cspPlugin()],
+  define: { __APP_VERSION__: JSON.stringify(pkg.version) },
   build: {
     // Der 3D-Chunk (three.js) wird per lazy() nur in den 3D-Ansichten geladen und ist naturgemäß groß.
     chunkSizeWarningLimit: 700,
