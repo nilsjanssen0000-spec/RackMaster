@@ -26,3 +26,4 @@ release
 *.dmg
 .env
 .env.*
+!.env.example

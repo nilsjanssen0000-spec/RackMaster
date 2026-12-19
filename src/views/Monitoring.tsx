@@ -10,6 +10,8 @@ import { toCsv } from '../domain/reports'
 import type { Reading } from '../domain/types'
 import { fmt1 } from '../lib/format'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { confirmAction } from '../store/useConfirm'
+import { downloadFile } from '../lib/download'
 
 const RANGES = [
   { id: '24h', label: '24 Stunden', ms: 86_400_000 },
@@ -30,15 +32,7 @@ export function StatusPill({ level }: { level: Level | null }) {
 const localInput = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 const dt = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-function download(name: string, text: string) {
-  const blob = new Blob([text], { type: 'text/csv;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = name
-  a.click()
-  URL.revokeObjectURL(url)
-}
+const download = (name: string, text: string) => downloadFile(name, text)
 
 export function Monitoring() {
   const racks = useRackStore((s) => s.racks)
@@ -216,7 +210,7 @@ export function Monitoring() {
           <div className="card table-wrap">
             <div className="row" style={{ padding: '16px 16px 0' }}>
               <h3 style={{ margin: 0, padding: 0 }}>Letzte Messwerte</h3>
-              <button type="button" className="btn small" disabled={!all.length} onClick={() => { if (window.confirm(`Alle ${all.length} Messwerte von „${rack.name}“ löschen?`)) clearReadings(rack.id) }}>Alle löschen</button>
+              <button type="button" className="btn small" disabled={!all.length} onClick={async () => { if (await confirmAction({ title: `Alle ${all.length} Messwerte von „${rack.name}“ löschen?`, confirmLabel: 'Alle löschen', danger: true })) clearReadings(rack.id) }}>Alle löschen</button>
             </div>
             <table className="table compact">
               <thead><tr><th>Zeit</th>{METRICS.map((m) => <th key={m.id} className="num">{m.unit}</th>)}<th /></tr></thead>

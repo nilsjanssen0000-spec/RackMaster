@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState } from 'react'
+import { lazy, useMemo, useState } from 'react'
 import { Icon } from '../components/Icon'
 import { cableKind, nextCableNumber, portUsage, portsFor } from '../domain/cabling'
 import type { HardwareLookup } from '../domain/rackLogic'
@@ -9,6 +9,9 @@ import { CABLE_COLORS, CABLE_TYPES } from '../domain/types'
 import { fmt1 } from '../lib/format'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
+import { Scene3D } from '../components/Scene3D'
+import { confirmAction } from '../store/useConfirm'
+import { downloadFile, fileSlug } from '../lib/download'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 
 function endLabel(rack: Rack, lookup: HardwareLookup, e: Cable['from']) {
@@ -43,15 +46,7 @@ export function CableManager() {
   const pd = rack.devices.find((d) => d.id === portDevice) ?? portDevices.find((d) => lookup(d.hardwareId)?.category === 'patch') ?? portDevices[0]
   const pdHw = pd ? lookup(pd.hardwareId) : undefined
 
-  const download = () => {
-    const blob = new Blob([toCsv(cableReport(rack, lookup))], { type: 'text/csv;charset=utf-8' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = 'kabelliste.csv'
-    a.click()
-    URL.revokeObjectURL(url)
-  }
+  const download = () => downloadFile(`kabelliste-${fileSlug(rack.name, 'schrank')}.csv`, toCsv(cableReport(rack, lookup)))
 
   const newCable = (from?: Cable['from']): Cable => ({
     id: '', number: nextCableNumber(cables), type: 'cat6a', color: '#2f6bff',
@@ -102,7 +97,7 @@ export function CableManager() {
                   <td>{c.route ?? <span className="muted">–</span>}</td>
                   <td className="actions">
                     <button type="button" className="icon-btn" aria-label={`Kabel ${c.number} bearbeiten`} title="Bearbeiten" onClick={() => setEditing({ ...c })}><Icon name="edit" /></button>
-                    <button type="button" className="icon-btn danger" aria-label={`Kabel ${c.number} löschen`} title="Löschen" onClick={() => { if (window.confirm(`Kabel ${c.number} löschen?`)) removeCable(rack.id, c.id) }}><Icon name="trash" /></button>
+                    <button type="button" className="icon-btn danger" aria-label={`Kabel ${c.number} löschen`} title="Löschen" onClick={async () => { if (await confirmAction({ title: `Kabel ${c.number} löschen?`, confirmLabel: 'Löschen', danger: true })) removeCable(rack.id, c.id) }}><Icon name="trash" /></button>
                   </td>
                 </tr>
               ))}
@@ -112,9 +107,9 @@ export function CableManager() {
         </div>
 
         <div className="card viewport cable-viewport">
-          <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+          <Scene3D>
             <RackScene rack={rack} lookup={lookup} selectedId={null} doorsOpen showSideWalls={false} errorDeviceIds={new Set()} onSelect={select} showCables highlightCableId={highlight} />
-          </Suspense>
+          </Scene3D>
         </div>
       </div>
 

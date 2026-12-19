@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { PanelResizer } from '../components/PanelResizer'
 import { usePanelStore } from '../store/usePanelStore'
-import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { lazy, useEffect, useMemo, useState } from 'react'
 import { HardwarePalette } from '../components/HardwarePalette'
 import { Icon } from '../components/Icon'
 import { RackElevation } from '../components/RackElevation'
@@ -19,6 +19,7 @@ import { fmt1, fmtInt } from '../lib/format'
 import { navigate } from '../lib/router'
 import { useActiveRack, useHardwareLookup, useRackStore } from '../store/useRackStore'
 
+import { Scene3D } from '../components/Scene3D'
 const RackScene = lazy(() => import('../components/rack3d/RackScene').then((m) => ({ default: m.RackScene })))
 const RoomScene = lazy(() => import('../components/rack3d/RoomScene').then((m) => ({ default: m.RoomScene })))
 
@@ -268,11 +269,11 @@ export function RackDesigner() {
             <b>W A S D</b> laufen · <b>Maus ziehen</b> umsehen · <b>Q/E</b> drehen · <b>Shift</b> schneller
           </div>
         )}
-        <Suspense fallback={<div className="canvas-fallback">3D-Ansicht wird geladen…</div>}>
+        <Scene3D>
           {room.enabled
             ? <RoomScene room={room} racks={racks} onActivate={setActive} moveMode={moveMode} onPlace={(id, p) => { setRackPlacement(id, p); return { ok: true } }} onOpenStorage={() => setStorageOpen(true)} storageCount={storageCount} rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />
             : <RackScene rack={rack} lookup={lookup} selectedId={selectedId} doorsOpen={doorsOpen} showSideWalls={showWalls} errorDeviceIds={errorIds} onSelect={select} onToggleExtend={toggleExtend} />}
-        </Suspense>
+        </Scene3D>
         <DeviceTooltip racks={racks} lookup={lookup} />
         {storageOpen && <StorageDialog onClose={() => setStorageOpen(false)} />}
         <div className="viewport-stats" aria-live="polite">

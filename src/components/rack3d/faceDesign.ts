@@ -1,6 +1,6 @@
-import * as THREE from 'three'
 import type { HardwareModel } from '../../domain/types'
 import { frontBays } from '../../domain/drives'
+import { isLightHex, shadeHex } from '../../lib/color'
 
 /**
  * Prozedural gezeichnete Frontblenden. Maßstab: 1024 px = 482,6 mm (19"-Front inkl. Rackwinkel),
@@ -24,18 +24,8 @@ export interface FaceCanvases {
   glow: HTMLCanvasElement
 }
 
-function shade(hex: string, amount: number): string {
-  const c = new THREE.Color(hex)
-  const hsl = { h: 0, s: 0, l: 0 }
-  c.getHSL(hsl)
-  c.setHSL(hsl.h, hsl.s, Math.min(1, Math.max(0, hsl.l + amount)))
-  return `#${c.getHexString()}`
-}
-
-function isLight(hex: string): boolean {
-  const c = new THREE.Color(hex)
-  return c.r * 0.299 + c.g * 0.587 + c.b * 0.114 > 0.5
-}
+const shade = shadeHex
+const isLight = isLightHex
 
 /** Anzahl SFP-Ports aus den Anschlüssen ("4× SFP+", "2× SFP28", "6× QSFP28") */
 export function sfpCount(hw: HardwareModel): number {

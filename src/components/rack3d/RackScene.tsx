@@ -10,7 +10,7 @@ export function RackScene(props: RackModelProps) {
   const dist = Math.max(2.2, H * 1.6 + D)
   return (
     <Canvas
-      shadows
+      shadows="percentage"
       dpr={[1, 2]}
       camera={{ position: [dist * 0.55, centerY + H * 0.25, dist * 0.85], fov: 40, near: 0.05, far: 50 }}
       gl={{ preserveDrawingBuffer: true, antialias: true }}

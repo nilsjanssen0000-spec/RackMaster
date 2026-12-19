@@ -5,6 +5,7 @@ import { StatusPill } from './Monitoring'
 import { fmtEur, fmtInt, fmt1 } from '../lib/format'
 import { navigate } from '../lib/router'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { confirmAction } from '../store/useConfirm'
 
 export function Dashboard() {
   const racks = useRackStore((s) => s.racks)
@@ -100,7 +101,7 @@ export function Dashboard() {
                     className="icon-btn danger"
                     title="Löschen"
                     aria-label={`${r.name} löschen`}
-                    onClick={() => { if (window.confirm(`Schrank „${r.name}“ wirklich löschen?`)) deleteRack(r.id) }}
+                    onClick={async () => { if (await confirmAction({ title: `Schrank „${r.name}“ löschen?`, message: 'Geräte, Kabel, Messwerte und Dokumentation dieses Schranks werden entfernt. Das lässt sich nicht rückgängig machen.', confirmLabel: 'Schrank löschen', danger: true })) deleteRack(r.id) }}
                   >
                     <Icon name="trash" />
                   </button>

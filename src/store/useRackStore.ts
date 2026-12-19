@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
+import { guardedStorage } from './persistHealth'
 import { HARDWARE_CATALOG } from '../data/hardwareCatalog'
 import { DEFAULT_POWER, DEFAULT_RACK_CONFIG } from '../data/rackTemplates'
 import type { HardwareLookup, PlaceCheck } from '../domain/rackLogic'
@@ -709,7 +710,7 @@ export const useRackStore = create<RackState>()(
     {
       name: 'rackmaster-v1',
       version: 1,
-      storage: createJSONStorage(storageOrMemory),
+      storage: createJSONStorage(() => guardedStorage(storageOrMemory())),
       partialize: (s) => ({ racks: s.racks, customHardware: s.customHardware, activeRackId: s.activeRackId, users: s.users, currentUserId: s.currentUserId, companyName: s.companyName, room: s.room, storage: s.storage }),
     },
   ),

@@ -1,8 +1,10 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { createBackup, parseBackup } from '../domain/backup'
 import { fmtInt } from '../lib/format'
 import type { AppUser, UserRole } from '../store/useRackStore'
 import { ROLE_HINTS, ROLE_LABELS, currentUser, useRackStore } from '../store/useRackStore'
+import { confirmAction } from '../store/useConfirm'
+import { downloadFile } from '../lib/download'
 
 const MAX_IMPORT_BYTES = 20 * 1024 * 1024
 
@@ -20,17 +22,12 @@ export function Settings() {
   const [notice, setNotice] = useState<Notice>(null)
 
   const deviceCount = racks.reduce((a, r) => a + r.devices.length, 0)
-  const storedBytes = new Blob([localStorage.getItem('rackmaster-v1') ?? '']).size
+  // Größe des gespeicherten Stands (aus dem Zustand berechnet, funktioniert auch ohne localStorage-Zugriff)
+  const storedBytes = useMemo(() => new Blob([JSON.stringify({ racks, customHardware, storage })]).size, [racks, customHardware, storage])
 
   const exportBackup = () => {
     const file = createBackup({ racks, customHardware, storage })
-    const blob = new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `rackmaster-sicherung-${file.exportedAt.slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    downloadFile(`rackmaster-sicherung-${file.exportedAt.slice(0, 10)}.json`, JSON.stringify(file, null, 2), 'application/json')
     setNotice({ kind: 'ok', text: `Sicherung mit ${racks.length} Schränken und ${customHardware.length} eigenen Komponenten erstellt.` })
   }
 
@@ -42,7 +39,7 @@ export function Settings() {
     if (!result.ok) return setNotice({ kind: 'error', text: result.reason })
     const { racks: r, customHardware: h, storage: st } = result.data
     const when = result.exportedAt ? ` vom ${new Date(result.exportedAt).toLocaleString('de-DE')}` : ''
-    if (!window.confirm(`Sicherung${when} einspielen? ${r.length} Schränke und ${h.length} eigene Komponenten ersetzen alle aktuellen Daten.`)) return
+    if (!(await confirmAction({ title: `Sicherung${when} einspielen?`, message: `${r.length} Schränke und ${h.length} eigene Komponenten ersetzen alle aktuellen Daten.`, confirmLabel: 'Einspielen', danger: true }))) return
     replaceAll(r, h, st)
     setNotice({ kind: 'ok', text: `Sicherung eingespielt: ${r.length} Schränke, ${h.length} eigene Komponenten.` })
   }
@@ -83,8 +80,8 @@ export function Settings() {
         <div className="card">
           <h3>Zurücksetzen</h3>
           <p className="muted small">Löscht alle Schränke und eigenen Komponenten und legt den Demo-Schrank neu an. Lade vorher eine Sicherung herunter, wenn du die Daten behalten willst.</p>
-          <button type="button" className="btn danger" onClick={() => {
-            if (!window.confirm('Wirklich alle Daten löschen und den Demo-Schrank wiederherstellen?')) return
+          <button type="button" className="btn danger" onClick={async () => {
+            if (!(await confirmAction({ title: 'Alle Daten zurücksetzen?', message: 'Alle Schränke, eigenen Komponenten und das Lager werden gelöscht und der Demo-Schrank neu angelegt. Lade vorher eine Sicherung herunter, wenn du die Daten behalten willst.', confirmLabel: 'Alles zurücksetzen', danger: true }))) return
             resetToDemo()
             setNotice({ kind: 'ok', text: 'Auf Demo-Daten zurückgesetzt.' })
           }}>Alle Daten zurücksetzen</button>
@@ -99,6 +96,20 @@ export function Settings() {
         </div>
 
         <Users notify={setNotice} />
+
+        <div className="card about">
+          <h3>Über RackMASTER</h3>
+          <dl className="facts">
+            <div><dt>Version</dt><dd>{__APP_VERSION__}</dd></div>
+            <div><dt>Speicherort</dt><dd>Nur auf diesem Gerät</dd></div>
+          </dl>
+          <p className="muted small">
+            <b>Datenschutz:</b> RackMASTER speichert alle Eingaben ausschließlich lokal in diesem Browser bzw. in der Desktop-App.
+            Es werden keine Daten an Server übertragen, keine Cookies gesetzt und keine Analyse- oder Tracking-Dienste verwendet.
+            Externe Inhalte werden nur geladen, wenn du bei eigenen Komponenten selbst eine https-Adresse für Bild oder 3D-Modell einträgst.
+          </p>
+          <p className="muted small">Die technischen Werte im Katalog sind Planungs-Richtwerte, keine verbindlichen Herstellerangaben; geschätzte Werte sind gekennzeichnet.</p>
+        </div>
       </div>
     </section>
   )
@@ -143,8 +154,8 @@ function Users({ notify }: { notify: (n: Notice) => void }) {
               <td className="actions">
                 {u.id !== me?.id && <button type="button" className="btn small" onClick={() => setCurrentUser(u.id)}>Wechseln</button>}
                 {isAdmin && u.id !== me?.id && (
-                  <button type="button" className="icon-btn danger" aria-label={`${u.name} löschen`} onClick={() => {
-                    if (!window.confirm(`Benutzer „${u.name}“ löschen?`)) return
+                  <button type="button" className="icon-btn danger" aria-label={`${u.name} löschen`} onClick={async () => {
+                    if (!(await confirmAction({ title: `Benutzer „${u.name}“ löschen?`, confirmLabel: 'Löschen', danger: true }))) return
                     const r = deleteUser(u.id)
                     if (!r.ok) notify({ kind: 'error', text: r.reason })
                   }}>✕</button>

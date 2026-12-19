@@ -10,6 +10,7 @@ import type { Category, Rack } from '../domain/types'
 import { BASE_LABELS, CATEGORY_LABELS, DOOR_LABELS } from '../domain/types'
 import { fmt1 } from '../lib/format'
 import { currentUser, useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { confirmAction } from '../store/useConfirm'
 
 type SectionId = 'overview' | 'elevation' | 'bom' | 'power' | 'cooling' | 'network' | 'cables' | 'inventory' | 'notes' | 'changelog'
 
@@ -116,7 +117,7 @@ export function Documentation() {
           </form>
         </aside>
 
-        <DocPaper rack={rack} lookup={lookup} enabled={enabled} createdAt={createdAt} company={companyName} author={me?.name} onRemoveChange={(id) => { if (window.confirm('Eintrag löschen?')) removeChange(rack.id, id) }} />
+        <DocPaper rack={rack} lookup={lookup} enabled={enabled} createdAt={createdAt} company={companyName} author={me?.name} onRemoveChange={async (id) => { if (await confirmAction({ title: 'Eintrag aus dem Änderungsprotokoll löschen?', confirmLabel: 'Löschen', danger: true })) removeChange(rack.id, id) }} />
       </div>
     </section>
   )

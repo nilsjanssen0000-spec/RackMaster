@@ -7,6 +7,7 @@ import type { Category, HardwareModel, MountType } from '../domain/types'
 import { CATEGORY_LABELS, MOUNT_LABELS, W_TO_BTU } from '../domain/types'
 import { fmt1, fmtEur, fmtInt } from '../lib/format'
 import { useHardwareLookup, useRackStore } from '../store/useRackStore'
+import { confirmAction } from '../store/useConfirm'
 
 const MAX_IMAGE_BYTES = 300 * 1024
 const MAX_MODEL_BYTES = 1.5 * 1024 * 1024
@@ -103,8 +104,8 @@ export function HardwareLibrary() {
                   {m.custom ? (
                     <>
                       <button type="button" className="icon-btn" title="Bearbeiten" aria-label={`${m.model} bearbeiten`} onClick={() => { setMessage(null); setEditing({ ...m }) }}><Icon name="edit" /></button>
-                      <button type="button" className="icon-btn danger" title="Löschen" aria-label={`${m.model} löschen`} onClick={() => {
-                        if (!window.confirm(`„${m.manufacturer} ${m.model}“ löschen?`)) return
+                      <button type="button" className="icon-btn danger" title="Löschen" aria-label={`${m.model} löschen`} onClick={async () => {
+                        if (!(await confirmAction({ title: `„${m.manufacturer} ${m.model}“ löschen?`, message: 'Die eigene Komponente wird aus der Bibliothek entfernt.', confirmLabel: 'Löschen', danger: true }))) return
                         const r = remove(m.id)
                         setMessage(r.ok ? null : r.reason)
                       }}><Icon name="trash" /></button>
